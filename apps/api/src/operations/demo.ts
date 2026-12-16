@@ -39,7 +39,7 @@ export async function seedDemo(app: FastifyInstance, ctx: Context) {
   await send('/auth/demo', { as: 'owner' });
   await live({
     kind: 'site',
-    title: 'FTC 机器人战队 · 演示站',
+    title: 'Cosmic Singularity · FTC 8347',
     summary: '以下为合成样例，不代表真实队史或人员。',
     teamNumber: '8347',
     contact: 'team@example.org',
@@ -66,11 +66,11 @@ export async function seedDemo(app: FastifyInstance, ctx: Context) {
     kind: 'page',
     slot: 'about',
     title: '关于战队',
-    summary: 'FIRST 科技挑战赛（FTC）机器人战队演示站。',
+    summary: 'Cosmic Singularity 是来自上海的 FIRST 科技挑战赛（FTC）8347 号机器人战队。',
     blocks: [
       {
         type: 'text',
-        heading: '从第一次比赛出发',
+        heading: '从 2013 年出发',
         body: '在 FIRST 科技挑战赛中，学生们共同设计、制造和编程，让机器人在自主阶段和手动控制阶段完成赛季任务。每个赛季从解读规则开始，一直到机器人走上赛场。',
       },
       {
@@ -79,8 +79,8 @@ export async function seedDemo(app: FastifyInstance, ctx: Context) {
         body: '这里收录赛季、工程记录与共享资料。当前为本地演示，赛季、文章、队员和资料均为合成样例。',
         links: [
           {
-            label: 'FIRST 官方赛事页',
-            target: { type: 'external', url: 'https://ftc-events.firstinspires.org/' },
+            label: 'FIRST 官方队伍页',
+            target: { type: 'external', url: 'https://ftc-events.firstinspires.org/team/8347' },
           },
         ],
       },
@@ -232,8 +232,8 @@ export async function seedDemo(app: FastifyInstance, ctx: Context) {
     blocks: [
       {
         type: 'hero',
-        heading: 'FTC Robotics',
-        body: 'FIRST 科技挑战赛机器人战队',
+        heading: 'Cosmic Singularity',
+        body: '来自上海的 FIRST 科技挑战赛机器人战队',
         buttons: [
           { label: '了解战队', target: { type: 'internal', id: about.id } },
           ...(seasonId ? [{ label: '赛季档案', target: { type: 'collection', name: 'seasons' } }] : []),

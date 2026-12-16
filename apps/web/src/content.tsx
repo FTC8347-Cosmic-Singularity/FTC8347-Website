@@ -20,8 +20,8 @@ import {
   type Page,
 } from './api';
 import { Notice, Target, Pager, SearchBox } from './shell';
-export function Hero({ block: b, site, city = '' }: { block: Block; site: Site; city?: string }) {
-  const cosmic = b.heading?.trim().toLowerCase() === 'ftc robotics';
+export function Hero({ block: b, site, city = 'SHANGHAI, CN' }: { block: Block; site: Site; city?: string }) {
+  const cosmic = b.heading?.trim().toLowerCase() === 'cosmic singularity';
   return (
     <section className="hero">
       <img
@@ -40,14 +40,14 @@ export function Hero({ block: b, site, city = '' }: { block: Block; site: Site; 
         <div className="intro">
           <div className="call">
             <i />
-            FTC TEAM {site.site?.teamNumber || '0000'}
+            FTC TEAM {site.site?.teamNumber || '8347'}
           </div>
           <h1 className={cosmic ? 'cosmic' : ''}>
             {cosmic ? (
               <>
-                FTC
+                Cosmic
                 <br />
-                Robotics
+                Singularity
               </>
             ) : (
               b.heading
@@ -228,7 +228,7 @@ export function Article({
           title={c.title}
           subtitle={
             c.kind === 'page'
-              ? 'FTC TEAM ' + (site.site?.teamNumber || '0000')
+              ? 'FTC TEAM ' + (site.site?.teamNumber || '8347')
               : labels[c.kind] + (c.visibility === 'team' ? ' · 仅限队内' : '')
           }
         />
@@ -357,7 +357,7 @@ export function Collection({ site, signed }: { site: Site; signed: boolean }) {
   const facet = (key: string) => list.value?.facets?.[key]?.map((v): [string, string] => [v, v]);
   return (
     <>
-      <Mast title={labels[kind]} subtitle={'FTC TEAM ' + (site.site?.teamNumber || '0000')} />
+      <Mast title={labels[kind]} subtitle={'FTC TEAM ' + (site.site?.teamNumber || '8347')} />
       <div className="wrap paper">
         {extra?.summary && <p className="lead">{extra.summary}</p>}
         {extra && <Blocks site={site} blocks={extra.blocks?.filter((b) => b.type !== kind) || []} />}

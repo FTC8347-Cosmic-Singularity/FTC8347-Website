@@ -2,9 +2,270 @@
   {
     "kind": "home",
     "id": "home",
-    "title": "FTC Robotics",
-    "category": "0000",
-    "body": "FIRST 科技挑战赛机器人战队"
+    "title": "Cosmic Singularity",
+    "category": "8347",
+    "extra": "SHANGHAI, CN",
+    "body": "来自上海的 FIRST 科技挑战赛机器人战队"
+  },
+  {
+    "id": "about-8347",
+    "kind": "team",
+    "title": "Cosmic Singularity",
+    "body": "我们是来自上海的 FIRST 科技挑战赛（FTC）8347 号机器人战队。\n\n一场比赛里，机器人先靠程序自主行动，再由队员操控。机械结构决定机器人能做哪些动作，程序决定这些动作怎样衔接，场上的队员还要和联盟伙伴商量如何分工。",
+    "url": "https://ftc-events.firstinspires.org/team/8347"
+  },
+  {
+    "id": "first-ftc-8347",
+    "kind": "timeline",
+    "date": "2013",
+    "title": "首次参加 FIRST 科技挑战赛",
+    "url": "https://ftc-events.firstinspires.org/team/8347"
+  },
+  {
+    "id": "decode-8347",
+    "kind": "timeline",
+    "date": "2025",
+    "title": "DECODE 赛季 · 杭州与上海两站获奖",
+    "body": "我们在杭州资格赛和上海第一站资格赛分别获得评委选择奖。",
+    "related": "decode-judges-choice",
+    "url": "https://ftc-events.firstinspires.org/2025/team/8347"
+  },
+  {
+    "id": "biobuzz-8347",
+    "kind": "timeline",
+    "date": "2026",
+    "title": "BIOBUZZ 赛季 · 杭州与广州",
+    "body": "FIRST 的赛季记录列出了杭州第一站和广州第二站两场资格赛。",
+    "url": "https://ftc-events.firstinspires.org/2026/team/8347",
+    "related": "biobuzz"
+  },
+  {
+    "kind": "news",
+    "id": "decode-judges-choice",
+    "date": "2025",
+    "category": "新闻",
+    "related": "decode",
+    "title": "8347 在杭州、上海两站资格赛获得评委选择奖",
+    "body": "在 DECODE 赛季，来自上海的 Cosmic Singularity（FTC #8347）在杭州资格赛和上海第一站资格赛各获得一次评委选择奖（Judges’ Choice Award）。\n\n同一赛季，8347 还在 CaoLu Cup 获得由 RTX 赞助的创新奖第二名（Innovate Award）。三项获奖记录均可在 FIRST 队伍档案中查阅。",
+    "tags": ["赛事回顾", "DECODE", "杭州", "上海"],
+    "url": "https://ftc-events.firstinspires.org/team/8347"
+  },
+  {
+    "kind": "resource",
+    "id": "8347-guangzhou",
+    "category": "代码仓库",
+    "title": "8347 广州站代码 · GuangZhou",
+    "tags": ["GitHub", "广州"],
+    "body": "这是 8347 公开的广州站代码。阅读时可以先选一个机器人动作，沿着程序入口追踪它读取的输入、判断条件和输出。若要复用代码，请先查看仓库的许可说明。",
+    "url": "https://github.com/FTC8347-Cosmic-Singularity/GuangZhou"
+  },
+  {
+    "kind": "season",
+    "id": "biobuzz",
+    "title": "BIOBUZZ",
+    "category": "2026",
+    "extra": "https://ftc-events.firstinspires.org/2026/team/8347"
+  },
+  {
+    "kind": "season",
+    "id": "decode",
+    "title": "DECODE",
+    "category": "2025",
+    "extra": "https://ftc-events.firstinspires.org/2025/team/8347"
+  },
+  {
+    "kind": "result",
+    "id": "2026-cnhaq1",
+    "related": "biobuzz",
+    "title": "China Hangzhou #1 Qualifier",
+    "url": "https://ftc-events.firstinspires.org/2026/CNHAQ1"
+  },
+  {
+    "kind": "result",
+    "id": "2026-cnguq2",
+    "related": "biobuzz",
+    "title": "China Guangzhou #2 Qualifier",
+    "url": "https://ftc-events.firstinspires.org/2026/CNGUQ2"
+  },
+  {
+    "kind": "result",
+    "id": "2025-cnhaq",
+    "related": "decode",
+    "title": "China FTC Hangzhou Qualifier",
+    "url": "https://ftc-events.firstinspires.org/2025/CNHAQ",
+    "body": "Judges' Choice Award",
+    "extra": "https://ftc-events.firstinspires.org/2025/awards?id=1"
+  },
+  {
+    "kind": "result",
+    "id": "2025-cnshq1",
+    "related": "decode",
+    "title": "China FTC Shanghai #1 Qualifier",
+    "url": "https://ftc-events.firstinspires.org/2025/CNSHQ1",
+    "body": "Judges' Choice Award",
+    "extra": "https://ftc-events.firstinspires.org/2025/awards?id=1"
+  },
+  {
+    "kind": "result",
+    "id": "2025-cncmplb",
+    "related": "decode",
+    "title": "China Championship - 鲁班 Luban Division",
+    "url": "https://ftc-events.firstinspires.org/2025/CNCMPLB"
+  },
+  {
+    "kind": "result",
+    "id": "2025-cncmp",
+    "related": "decode",
+    "title": "China Championship",
+    "url": "https://ftc-events.firstinspires.org/2025/CNCMP"
+  },
+  {
+    "kind": "result",
+    "id": "2025-cnshos1",
+    "related": "decode",
+    "title": "The CaoLu Cup Teenage Robot Design and Build Invi...",
+    "url": "https://ftc-events.firstinspires.org/2025/CNSHOS1",
+    "body": "Innovate Award sponsored by RTX 2nd Place",
+    "extra": "https://ftc-events.firstinspires.org/2025/awards?id=7"
+  },
+  {
+    "kind": "robot",
+    "id": "orion-v1",
+    "related": "biobuzz",
+    "title": "ORION V1"
+  },
+  {
+    "kind": "robot",
+    "id": "orion-v2",
+    "related": "biobuzz",
+    "title": "ORION V2"
+  },
+  {
+    "kind": "mechanism",
+    "id": "orion-v1-intake",
+    "related": "orion-v1",
+    "category": "Intake",
+    "title": "ORION V1 · Intake"
+  },
+  {
+    "kind": "mechanism",
+    "id": "orion-v1-transfer",
+    "related": "orion-v1",
+    "category": "Transfer",
+    "title": "ORION V1 · Transfer"
+  },
+  {
+    "kind": "mechanism",
+    "id": "orion-v1-shooter",
+    "related": "orion-v1",
+    "category": "Shooter",
+    "title": "ORION V1 · Shooter"
+  },
+  {
+    "kind": "mechanism",
+    "id": "orion-v2-intake",
+    "related": "orion-v2",
+    "category": "Intake",
+    "title": "ORION V2 · Intake"
+  },
+  {
+    "kind": "mechanism",
+    "id": "orion-v2-transfer",
+    "related": "orion-v2",
+    "category": "Transfer",
+    "title": "ORION V2 · Transfer"
+  },
+  {
+    "kind": "mechanism",
+    "id": "orion-v2-shooter",
+    "related": "orion-v2",
+    "category": "Shooter",
+    "title": "ORION V2 · Shooter"
+  },
+  {
+    "kind": "event",
+    "id": "kangwai",
+    "title": "康外讲座",
+    "category": "讲座"
+  },
+  {
+    "kind": "event",
+    "id": "science-day",
+    "title": "科技日",
+    "category": "外联"
+  },
+  {
+    "kind": "event",
+    "id": "baihua",
+    "title": "百花挑战",
+    "category": "挑战"
+  },
+  {
+    "kind": "event",
+    "id": "event-2026-cnguq2",
+    "title": "广州资格赛第二站",
+    "category": "比赛",
+    "date": "2026-12-27",
+    "related": "biobuzz",
+    "url": "https://ftc-events.firstinspires.org/2026/CNGUQ2"
+  },
+  {
+    "kind": "event",
+    "id": "event-2026-cnhaq1",
+    "title": "杭州资格赛第一站",
+    "category": "比赛",
+    "date": "2026-11-28",
+    "related": "biobuzz",
+    "url": "https://ftc-events.firstinspires.org/2026/CNHAQ1"
+  },
+  {
+    "kind": "event",
+    "id": "event-2025-cnshos1",
+    "title": "The CaoLu Cup Teenage Robot Design and Build Invitational Tournament #2",
+    "category": "比赛",
+    "date": "2026-05-31",
+    "related": "decode",
+    "url": "https://ftc-events.firstinspires.org/2025/CNSHOS1"
+  },
+  {
+    "kind": "event",
+    "id": "event-2025-cncmp",
+    "title": "中国锦标赛",
+    "category": "比赛",
+    "date": "2026-02-07",
+    "extra": "2026-02-08",
+    "related": "decode",
+    "url": "https://ftc-events.firstinspires.org/2025/CNCMP"
+  },
+  {
+    "kind": "event",
+    "id": "event-2025-cncmplb",
+    "title": "中国锦标赛 · 鲁班分区",
+    "category": "比赛",
+    "date": "2026-02-07",
+    "extra": "2026-02-08",
+    "related": "decode",
+    "url": "https://ftc-events.firstinspires.org/2025/CNCMPLB"
+  },
+  {
+    "kind": "event",
+    "id": "event-2025-cnshq1",
+    "title": "上海资格赛第一站",
+    "category": "比赛",
+    "date": "2025-12-27",
+    "extra": "2025-12-28",
+    "related": "decode",
+    "url": "https://ftc-events.firstinspires.org/2025/CNSHQ1"
+  },
+  {
+    "kind": "event",
+    "id": "event-2025-cnhaq",
+    "title": "杭州资格赛",
+    "category": "比赛",
+    "date": "2025-11-29",
+    "extra": "2025-11-30",
+    "related": "decode",
+    "url": "https://ftc-events.firstinspires.org/2025/CNHAQ"
   },
   {
     "kind": "news",

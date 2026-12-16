@@ -1,8 +1,8 @@
-# FTC Team Site
+# Cosmic Singularity · FTC Team 8347
 
-The website and editorial workspace for robotics teams. Publish build stories, organize seasons and share resources without redeploying a frontend. A private roster and a separate public profile let a team keep its history without publishing every member’s details.
+The website and editorial workspace for FTC Team 8347. Publish build stories, organize seasons and share resources without redeploying a frontend. A private roster and a separate public profile let a team keep its history without publishing every member’s details.
 
-FTC 战队官网与内容工作台。编辑可以发布工程故事、整理历届赛季、更新共享资料，无需重新部署前端。队员档案与公开简介分开管理，保留队史不等于公开每位队员的信息。
+FTC 8347 官网与内容工作台。编辑可以发布工程故事、整理历届赛季、更新共享资料，无需重新部署前端。队员档案与公开简介分开管理，保留队史不等于公开每位队员的信息。
 
 **[Website / 官网](apps/web) · [API](apps/api)** — The React client and Fastify service build independently. 前端与后端分别构建，使用同源 `/api/v1` 接口。
 

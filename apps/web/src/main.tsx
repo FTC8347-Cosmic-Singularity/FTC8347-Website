@@ -23,7 +23,7 @@ function App() {
   useEffect(() => {
     document.title = [
       path !== '/' && (c?.title || labels[path.slice(1)]),
-      site.value?.site?.title || 'FTC Team Site',
+      site.value?.site?.title || 'Cosmic Singularity · FTC 8347',
     ]
       .filter(Boolean)
       .join(' | ');

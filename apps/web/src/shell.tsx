@@ -90,7 +90,7 @@ export function Brand({ site }: { site: Site }) {
   return (
     <a className="brand" aria-label="返回首页" href="/">
       <img src={site.site?.logo?.url || '/orbit.svg'} alt="" />
-      {site.site?.teamNumber || '0000'}
+      {site.site?.teamNumber || '8347'}
     </a>
   );
 }
