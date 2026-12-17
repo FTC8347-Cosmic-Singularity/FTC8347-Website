@@ -53,6 +53,7 @@
   {
     "kind": "resource",
     "id": "8347-guangzhou",
+    "section": "electrical",
     "category": "代码仓库",
     "title": "8347 广州站代码 · GuangZhou",
     "tags": ["GitHub", "广州"],
@@ -278,6 +279,7 @@
   },
   {
     "id": "ftc-start",
+    "section": "outreach",
     "kind": "resource",
     "category": "FTC 知识库",
     "title": "第一遍怎么读 FTC 赛季规则？",
@@ -287,6 +289,7 @@
   },
   {
     "id": "stick-input",
+    "section": "electrical",
     "kind": "resource",
     "category": "技术教程",
     "title": "Java 练习 · 让摇杆回中时输出归零",
@@ -295,6 +298,7 @@
   },
   {
     "id": "hole-spacing",
+    "section": "mechanical",
     "kind": "resource",
     "category": "CAD 模型",
     "title": "参数化连接板 · 改孔距时保留边距",
@@ -303,6 +307,7 @@
   },
   {
     "id": "wiring-map",
+    "section": "electrical",
     "kind": "resource",
     "category": "技术教程",
     "title": "电控入门 · 让接线表和程序对得上",
@@ -312,6 +317,7 @@
   },
   {
     "id": "portfolio-guide",
+    "section": "outreach",
     "kind": "resource",
     "category": "工程笔记",
     "title": "Engineering Portfolio · 用一页讲清一次改版",
@@ -321,6 +327,7 @@
   },
   {
     "id": "test-log",
+    "section": "it",
     "kind": "resource",
     "category": "文件下载",
     "title": "机器人测试记录表 · 空白 CSV",
@@ -329,6 +336,7 @@
   },
   {
     "id": "fit-gauge",
+    "section": "mechanical",
     "kind": "resource",
     "category": "3D 打印",
     "title": "五孔试片 · 打印前先选配合间隙",
@@ -338,6 +346,7 @@
   },
   {
     "id": "open-project",
+    "section": "it",
     "kind": "resource",
     "category": "开源资料",
     "title": "给开源项目写一份能复现的 README",
@@ -346,6 +355,7 @@
   },
   {
     "id": "ftc-sdk",
+    "section": "electrical",
     "kind": "resource",
     "category": "代码仓库",
     "title": "FIRST 官方代码仓库 · FtcRobotController",
@@ -355,6 +365,7 @@
   },
   {
     "id": "ftc-docs",
+    "section": "it",
     "kind": "resource",
     "category": "工具推荐",
     "title": "FTC 官方技术文档",
@@ -364,6 +375,7 @@
   },
   {
     "id": "faq-first",
+    "section": "outreach",
     "kind": "resource",
     "category": "FAQ",
     "title": "没有机器人，能先做哪些练习？",
@@ -372,6 +384,7 @@
   },
   {
     "id": "faq-files",
+    "section": "mechanical",
     "kind": "resource",
     "category": "FAQ",
     "title": "想改零件尺寸，应该拿源文件还是 STL？",
