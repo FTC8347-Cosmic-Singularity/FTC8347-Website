@@ -19,6 +19,7 @@ export type Site = {
   currentSeason: Reference | null;
 };
 export type Account = { id: string; label: string; roles: string[] };
+export type LoginMethods = { demo: boolean; providers: { label: string; id: string }[] };
 export type Page<T> = {
   items: T[];
   total: number;

@@ -13,7 +13,8 @@ import {
   Users,
   X,
 } from 'lucide-react';
-import { api, useApi, RequestError, type Account } from './api';
+import { api, useApi, RequestError, workspace, type Account } from './api';
+import { invitationPath } from './invitations';
 import './theme.css';
 import './accounts.css';
 
@@ -214,10 +215,12 @@ function join(): Command {
     submit: '生成邀请码',
     fields: (
       <>
-        <p className="acct-note">
-          仅使用门户登录的队员请在 <a href="/manage">网站管理（/manage）</a>{' '}
-          邀请和分配角色。下方邀请码用于其他登录方式。
-        </p>
+        {workspace && (
+          <p className="acct-note">
+            这里发出的是<strong>工作区邀请</strong>，对方需用第三方账号授权。 如需用户名和密码，请在{' '}
+            <a href="/manage">网站管理</a> 的「账号与邀请」中生成链接。
+          </p>
+        )}
         <label>
           队员姓名
           <input required name="label" maxLength={80} />
@@ -404,16 +407,27 @@ async function review(i: Invitation, me: Me, signal: AbortSignal): Promise<Comma
 }
 
 function Code({ ticket }: { ticket: Ticket }) {
-  const [message, setMessage] = useState('');
+  const link = workspace ? location.origin + invitationPath(ticket.code) : '';
+  const [copying, setCopying] = useState(false);
+  const [result, show] = useState({ text: link || ticket.code, message: '', manual: false });
   const field = useRef<HTMLTextAreaElement>(null);
-  async function copy() {
-    try {
-      await navigator.clipboard.writeText(ticket.code);
-      setMessage('已复制。');
-    } catch {
+  useEffect(() => {
+    if (result.manual) {
       field.current?.focus();
       field.current?.select();
-      setMessage('请手动复制选中的代码。');
+    }
+  }, [result]);
+  async function copy(text: string) {
+    if (copying) return;
+    setCopying(true);
+    const what = text === link ? '邀请链接' : '代码';
+    try {
+      await navigator.clipboard.writeText(text);
+      show({ text, message: what + '已复制。', manual: false });
+    } catch {
+      show({ text, message: '请手动复制选中的' + what + '。', manual: true });
+    } finally {
+      setCopying(false);
     }
   }
   return (
@@ -422,20 +436,27 @@ function Code({ ticket }: { ticket: Ticket }) {
         已生成，到期时间为 {time(ticket.expiresAt)}。仅显示这一次，请在关闭前复制并私发给本人。
       </p>
       <textarea
-        aria-label="一次性代码"
+        aria-label={result.text === link ? '工作区邀请链接' : '一次性代码'}
         autoFocus
         ref={field}
         readOnly
         rows={2}
-        value={ticket.code}
+        value={result.text}
+        spellCheck={false}
         onFocus={(e) => e.target.select()}
       />
       <div className="acct-line">
-        <button className="acct-primary" onClick={copy}>
+        {link && (
+          <button className="acct-primary" disabled={copying} onClick={() => copy(link)}>
+            <Clipboard size={18} aria-hidden />
+            复制邀请链接
+          </button>
+        )}
+        <button className={link ? '' : 'acct-primary'} disabled={copying} onClick={() => copy(ticket.code)}>
           <Clipboard size={18} />
           复制代码
         </button>
-        <span role="status">{message}</span>
+        <span role="status">{result.message}</span>
       </div>
     </div>
   );

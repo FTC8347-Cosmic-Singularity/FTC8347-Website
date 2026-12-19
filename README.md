@@ -4,9 +4,21 @@ The website and editorial workspace for FTC Team 8347. Publish build stories, or
 
 FTC 8347 官网与内容工作台。编辑可以发布工程故事、整理历届赛季、更新共享资料，无需重新部署前端。队员档案与公开简介分开管理，保留队史不等于公开每位队员的信息。
 
-**[Website / 官网](apps/web) · [API](apps/api)** — The React client and Fastify service build independently. 前端与后端分别构建，使用同源 `/api/v1` 接口。
+**[Reusable backend / 通用后端](apps/api) · [Portal service / 门户服务](apps/portal) · [Web clients / 前端](apps/web)**
 
 [中文说明](#中文说明) · [OpenAPI 3.1](docs/backend/openapi.json) · [Configuration / 配置](apps/api/.env.example)
+
+## Architecture / 架构入口
+
+| Component / 组件 | Entry point / 入口 | Responsibility / 用途 |
+| --- | --- | --- |
+| [Core API / 通用后端](apps/api) | [Fastify application](apps/api/src/app.ts) · [Schema migrations](apps/api/migrations) | Identity, permissions, content revisions, publishing, files and private rosters. 账号权限、内容版本、发布、文件与队员档案，正式环境使用 PostgreSQL。 |
+| [Portal / 轻量门户](apps/portal) | [HTTP](apps/portal/server.mjs) · [SQLite](apps/portal/store.mjs) | Website accounts, quick edits, forms and uploads. 管理网站账号、直接编辑、表单与上传，使用独立的 SQLite 数据库。 |
+| [React clients / 前端](apps/web/src) | [Homepage](apps/web/src/landing.tsx) · [Workspace](apps/web/src/main.tsx) | Public site and editorial workspace. 访客官网和队员工作区分别构建。 |
+
+For a custom frontend, start with the [API contract](docs/backend/openapi.json). Run `pnpm dev:api` after installation to try the API alone with a temporary local database. In combined mode the portal forwards `/api/v1` to the API. The [account bridge](apps/api/src/accounts/portal.ts) maps eligible portal sessions and roles to workspace access. Each service keeps its own content and invitations.
+
+如果要另做前端，可直接对接 [API 契约](docs/backend/openapi.json)。安装依赖后运行 `pnpm dev:api`，即可用本机临时数据库单独试用通用后端。同站部署时，门户将 `/api/v1` 转给通用后端，[账号联动模块](apps/api/src/accounts/portal.ts) 把符合条件的网站登录会话和角色映射到工作区。两边的内容和邀请仍各自保存。
 
 ## Public portal / 公共站点
 
@@ -46,6 +58,10 @@ pnpm portal
 - 运行 `pnpm test:portal` 测试发布、报名与审核流程。浏览器测试使用 Edge 或 Chrome。本地 HTTP 仅绑定回环地址，公开运行需启用 HTTPS。
 
 ### Optional shared sign-in / 可选的同站登录
+
+In a combined deployment, open a private invitation link or paste the link or code at `/manage`. A website invitation from “账号与邀请” creates a username and password. A workspace invitation or recovery code from `/work/accounts` uses the recipient’s own third-party account and requires administrator review. Keep the original letter case. After approval, sign in with the same provider without reusing the invitation.
+
+启用同站登录后，直接打开私发的邀请链接，或在 `/manage` 点「使用邀请码注册」粘贴链接或代码。网站管理「账号与邀请」发出的网站邀请用于设置用户名和密码。由 `/work/accounts` 发出的工作区邀请和身份恢复码区分大小写，需使用本人第三方账号授权并等待管理员复核。通过后用同一账号登录，无需再次输入邀请码。
 
 By default the portal and editorial service run independently. To combine them on one HTTPS origin, build with `pnpm build:landing` and `pnpm build:workspace`. Run the portal with TLS, `PORTAL_WORKSPACE=true`, `WORKSPACE_PORT=18347` and `WORKSPACE_WEB` pointing to the absolute path of `apps/web/dist/work`. Start the API on loopback with `PORT=18347`, `PORTAL_DATABASE` set to the initialized portal SQLite file and identical public HTTPS values for `API_ORIGIN` and `WEB_ORIGIN`. Use PostgreSQL and a durable revocation log in production. Keep both databases and uploads outside the web root.
 

@@ -19,14 +19,23 @@ function LoginResult({ user }: { user?: Account }) {
       ['LOGIN_CANCELLED', '已取消授权。需要时可以重新登录。'],
       ['IDENTITY_IN_USE', '这个身份已绑定，请使用原账号登录。'],
       ['AWAITING_APPROVAL', '入队申请正在等待管理员复核。'],
-      ['INVITATION_INVALID', '工作区邀请已到期、已撤回或已使用。门户邀请请在网站管理中打开。'],
+      [
+        'INVITATION_INVALID',
+        '工作区邀请有误、已过期、已撤回或已使用。已提交申请请等待复核，否则请联系管理员重发。',
+      ],
       ['FLOW_EXPIRED', '登录请求已过期，请从本页重新开始。'],
       ['REAUTH_REQUIRED', '绑定前请先退出并重新登录网站账号。'],
     ]);
     return <p role="alert">{messages.get(failure) ?? '未完成身份验证，请重新登录或联系管理员。'}</p>;
   }
   const status = query.get('status');
-  if (status === 'pending' || status === 'recovery_pending') return <p>已提交申请，等待管理员确认。</p>;
+  if (status === 'pending' || status === 'recovery_pending')
+    return (
+      <p role="status">
+        {status === 'pending' ? '入队' : '身份恢复'}
+        申请已提交。管理员复核通过后，用刚才的账号登录，无需再次输入邀请码。
+      </p>
+    );
   if (user && status === 'linked')
     return <p role="status">绑定完成。可在「我的身份」中查看已绑定的登录方式。</p>;
   return null;
