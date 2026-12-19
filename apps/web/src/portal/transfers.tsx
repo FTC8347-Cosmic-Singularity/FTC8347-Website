@@ -122,7 +122,10 @@ export function DownloadAction({
   const content = (
     <>
       <Download size={19} aria-hidden />
-      <span role="status">{status || caption}</span>
+      <span className="download-caption">
+        <span aria-hidden="true">{caption}</span>
+        <span role="status">{status || caption}</span>
+      </span>
     </>
   );
   const props = {

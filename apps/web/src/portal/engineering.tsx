@@ -721,7 +721,19 @@ export function Tool({ items, slug }: PageProps) {
         <p className="copy">
           下载 DXF 后，在 Onshape 草图中插入文件，单位选毫米。导入的两条闭合轮廓之间就是皮筋截面。
         </p>
-        {!url && <p className="eng-note">Onshape 文档链接待发布。可先下载 DXF，在自己的草图中导入。</p>}
+        {items.some((item) => item.kind === 'resource' && item.id === 'open-belt-fs') && (
+          <div className="row eng-note">
+            <a className="btn ink" href="/resources/open-belt-fs">
+              FeatureScript 安装与使用
+            </a>
+            <DownloadAction
+              className="btn outline"
+              href="/8347-belt.fs"
+              filename="8347-belt.fs"
+              caption="下载 .fs 源码"
+            />
+          </div>
+        )}
         <div className="row">
           {url ? (
             <a className="btn ink" href={url}>

@@ -6,6 +6,7 @@ import './library.css';
 import { saveFile, downloadableBlock, isFeishuLink } from './downloads';
 import { DownloadAction } from './transfers';
 import { ResourceShelf } from './resources';
+import { Lesson, lessonFiles } from './lesson';
 
 const routes: Record<string, string> = {
   team: '/team',
@@ -186,6 +187,7 @@ function Detail({
     );
   const url = publicUrl(item.url);
   const image = picture(item);
+  const guide = item.kind === 'resource' && lessonFiles(item.id)?.find(([file]) => file.endsWith('.pdf'));
   const video = item.kind === 'video' && url && /\.(mp4|webm|ogv|mov)(?:$|[?#])/i.test(url);
   const meta = [item.date, item.category || labels[item.kind], item.extra, ...(item.tags ?? [])].filter(
     Boolean,
@@ -214,7 +216,9 @@ function Detail({
           )
         )}
         <Attachment item={item} />
+        {item.kind === 'resource' && <Lesson key={item.id} id={item.id} />}
         {item.body && <Reading body={item.body} />}
+        {guide && <PdfPreview title={guide[1]} url={'/8347-' + guide[0]} />}
         {item.kind === 'resource' && url?.startsWith('/files/') && /\.pdf(?:$|[?#])/i.test(url) && (
           <PdfPreview title={item.title} url={url} />
         )}

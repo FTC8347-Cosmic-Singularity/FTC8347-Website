@@ -392,6 +392,42 @@
     "related": "hole-spacing"
   },
   {
+    "id": "open-belt-fs",
+    "kind": "resource",
+    "section": "mechanical",
+    "category": "开源资料",
+    "title": "Onshape 皮筋生成器 · FeatureScript",
+    "summary": "选择两轮中心点或输入中心距，生成具有径向厚度和轴向宽度的闭合皮筋实体。",
+    "related": "rubber-band",
+    "tags": ["FeatureScript", "Onshape", "建模", "皮筋"],
+    "extra": "8347 教学版 1.0",
+    "body": "安装   下载源码，用文本编辑器打开 .fs 文件。在 Onshape 文档左下角点加号，创建 Feature Studio。用完整源码替换默认内容，点击 Commit。回到 Part Studio，从自定义特征菜单添加 8347 Open Belt。\n\n试算   保持默认值，直径 80 和 48 毫米，中心距 160 毫米，厚 6 毫米，宽 8 毫米。应生成沿正 Z 方向拉伸的环形实体。用网页生成器交叉核对中心线长度，约 541.5 毫米。\n\n跟随安装点   在与 XY 平行的草图上放置两个点，启用 Use two centres in XY，按直径顺序分别选择。移动草图点后重建。两点高度必须相同，中心距必须大于两轮半径之和。\n\n本版本适用于平行轴、非交叉的矩形截面皮筋。长度未计预紧和材料变形。源码尚待 Onshape 内编译和实模验证。若遇到报错，可通过下方反馈提交报错行和参数。"
+  },
+  {
+    "id": "paper-ramp-lab",
+    "kind": "resource",
+    "section": "outreach",
+    "category": "公益科普",
+    "title": "纸球能滚多远？",
+    "summary": "30 分钟互动课。切换坡道、记录六次距离，下载教案、大字任务卡和触觉标记板。",
+    "tags": ["STEM", "教学讲义", "低龄", "无障碍", "可打印"],
+    "related": "stem-paper-course",
+    "extra": "7–10 岁 · 30 分钟",
+    "body": "先猜一猜，再试一试。用硬纸板、纸球和两本同厚的书搭两种坡道，空出滚动路线。示意图只展示搭法。请把地面实测的距离填到记录表，离开页面前下载记录。\n\n每组三个数从小到大排列，取中间的数。哪一组滚得更远？如果两组结果相近，看看纸球是否变形，或者放手时有没有推球。一次只改一个条件，再测一轮。\n\n参与者可以选择指认、口述或触摸，等球停稳后再确认位置。打印版含教师流程、空白记录表和大字任务卡。可按 CC BY 4.0 署名 FTC 8347 后复制和改编教学包。"
+  },
+  {
+    "id": "marker-pair",
+    "kind": "resource",
+    "section": "outreach",
+    "category": "公益科普",
+    "title": "触觉标记板 · 一道与两道凸纹",
+    "summary": "为纸板球道课区分两种高度。含可编辑 OpenSCAD、两份 STL 和尺寸图。",
+    "tags": ["CAD 模型", "3D 打印", "OpenSCAD", "无障碍", "辅助学习"],
+    "related": "paper-ramp-lab",
+    "extra": "90 × 48 × 6 毫米",
+    "body": "摸左侧的长条，一道对应一本书，两道对应两本书。右侧可贴 55 × 32 毫米的大字卡。先请参与者试摸并确认能分辨这两种标记。将标记固定在球道外侧。\n\n打印时按毫米导入 STL，底面朝下，凸纹朝上。底板厚 4 毫米，凸纹高 2 毫米。成人检查凸纹牢固度，清理毛刺并修整棱角后再交给学生。模型已做数字几何检查，尚未试印。\n\n在 OpenSCAD 中修改 bars 为 1 或 2，可调整底板和凸纹尺寸。也可以用厚纸板和凸纹胶带制作。模型与图纸可按 CC BY 4.0 署名 FTC 8347 后复制和改编。"
+  },
+  {
     "id": "belt-dxf-guide",
     "kind": "resource",
     "section": "mechanical",

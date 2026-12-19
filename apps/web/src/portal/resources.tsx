@@ -23,6 +23,7 @@ import { usePublicIndex } from './publicIndex';
 import { SectionIcon } from './sectionIcon';
 import { useCopyReceipt, CopyLink, DownloadAction } from './transfers';
 import './resources.css';
+import { lessonFiles } from './lesson';
 
 type Resource = Entry & { path?: string };
 const emptySections: NonNullable<PageProps['sections']> = [];
@@ -63,7 +64,7 @@ function useFilters(clear: () => void) {
   return { filter, change };
 }
 const extract = (r: Resource) => r.body?.replace(/\r\n/g, '\n').match(downloadableBlock);
-const hasFile = (r: Resource) => r.url?.startsWith('/files/') || !!extract(r);
+const hasFile = (r: Resource) => r.url?.startsWith('/files/') || !!extract(r) || !!lessonFiles(r.id);
 const unique = (s: string[]) => Array.from(new Set(s.filter(Boolean)));
 const manage = '/manage?kind=resource';
 function ResourceRow({

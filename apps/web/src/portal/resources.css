@@ -1,3 +1,13 @@
+.download-caption {
+  display: grid;
+  align-items: center;
+}
+.download-caption > span {
+  grid-area: 1 / 1;
+}
+.download-caption > [aria-hidden] {
+  visibility: hidden;
+}
 .resource-intro {
   position: relative;
   isolation: isolate;
