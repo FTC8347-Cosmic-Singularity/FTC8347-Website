@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { ArrowLeft, ArrowRight, ArrowUpRight, Play, Search } from 'lucide-react';
 import type { Entry, PageProps } from './model';
 import './library.css';
-import { saveFile, downloadableBlock } from './downloads';
+import { saveFile, downloadableBlock, isFeishuLink } from './downloads';
 import { DownloadAction } from './transfers';
 import { ResourceShelf } from './resources';
 
@@ -61,8 +61,10 @@ function Attachment({ item }: { item: Entry }) {
   const local = url.startsWith('/');
   const pdf = /\.pdf(?:$|[?#])/i.test(url);
   const host = local ? '' : new URL(url).hostname;
-  const name =
-    item.kind === 'video'
+  const feishu = isFeishuLink(url);
+  const name = feishu
+    ? '在飞书打开原文'
+    : item.kind === 'video'
       ? '打开视频'
       : pdf
         ? '阅读 PDF'
@@ -75,10 +77,18 @@ function Attachment({ item }: { item: Entry }) {
               : '访问原站';
   return (
     <div className="row lib-actions">
-      <a className="btn ink" href={url}>
+      <a
+        className="btn ink"
+        href={url}
+        target={feishu ? '_blank' : undefined}
+        rel={feishu ? 'noreferrer' : undefined}
+      >
         {name}
-        {host && host !== 'ftc-events.firstinspires.org' && ' · ' + host} <ArrowUpRight aria-hidden />
+        <ArrowUpRight size={20} aria-hidden />
       </a>
+      {item.restrictedLink && (
+        <p className="lib-source-access">原文需在{feishu ? '飞书' : '来源站点'}登录或取得权限。</p>
+      )}
       {local && item.kind !== 'video' && (
         <DownloadAction className="btn outline" filename={item.title} href={url} caption="下载文件" />
       )}
@@ -203,10 +213,10 @@ function Detail({
             </a>
           )
         )}
-        {item.body && <Reading body={item.body} />}
         <Attachment item={item} />
+        {item.body && <Reading body={item.body} />}
         {item.kind === 'resource' && url?.startsWith('/files/') && /\.pdf(?:$|[?#])/i.test(url) && (
-          <iframe className="lib-pdf" title={item.title} src={url} loading="lazy" />
+          <PdfPreview title={item.title} url={url} />
         )}
         {item.kind === 'resource' && (
           <div className="row lib-actions">
@@ -226,6 +236,16 @@ function Detail({
       </article>
       <Connections item={item} items={items} />
     </div>
+  );
+}
+
+function PdfPreview({ title, url }: { title: string; url: string }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <details className="lib-pdf-preview" onToggle={(event) => setOpen(event.currentTarget.open)}>
+      <summary>在站内阅读 PDF</summary>
+      {open && <iframe className="lib-pdf" title={title} src={url} loading="lazy" />}
+    </details>
   );
 }
 

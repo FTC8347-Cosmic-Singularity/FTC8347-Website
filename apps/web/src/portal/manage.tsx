@@ -86,6 +86,7 @@ function Editor({ row, desk, save, close }: { row: Row; close: () => void } & Pa
     set({
       ...e,
       ...obj,
+      ...(k === 'resource' ? { restrictedLink: f.has('restrictedLink') } : {}),
       ...(k === 'resource' && desk.user.role === 'admin' ? { pinned: f.has('pinned') } : {}),
       tags:
         k === 'navigation'
@@ -148,6 +149,12 @@ function Editor({ row, desk, save, close }: { row: Row; close: () => void } & Pa
               </label>
             )}
           </div>
+          {k === 'resource' && (
+            <label>
+              列表简介（选填）
+              <input name="summary" maxLength={240} defaultValue={e.summary} />
+            </label>
+          )}
           <label>
             {body[k] || '内容'}
             <textarea name="body" rows={7} maxLength={40000} defaultValue={e.body} />
@@ -197,9 +204,17 @@ function Editor({ row, desk, save, close }: { row: Row; close: () => void } & Pa
                   ? 'Onshape 文档地址'
                   : k === 'season' || k === 'robot'
                     ? '完整工程文档'
-                    : '资料、视频或外部链接'
+                    : k === 'resource'
+                      ? '资料文件或原文链接（支持飞书）'
+                      : '资料、视频或外部链接'
               }
             />
+          )}
+          {k === 'resource' && (
+            <label className="port-check">
+              <input type="checkbox" name="restrictedLink" defaultChecked={e.restrictedLink} />
+              原文需要在来源站点登录或取得权限
+            </label>
           )}
         </>
       )}
@@ -227,6 +242,7 @@ function Editor({ row, desk, save, close }: { row: Row; close: () => void } & Pa
             </p>
             <p>{preview.body}</p>
             <p>{preview.url}</p>
+            {preview.restrictedLink && <p>原文需登录或取得权限。</p>}
             {preview.open && <strong>将开放报名</strong>}
             <label className="port-check">
               <input type="checkbox" checked={allowed} onChange={(ev) => allow(ev.target.checked)} />

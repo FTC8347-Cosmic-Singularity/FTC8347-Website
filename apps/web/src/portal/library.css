@@ -15,8 +15,12 @@
   outline-offset: 3px;
 }
 .lib-root .lib-actions {
-  margin-top: 28px;
+  margin-block: 18px;
   gap: 12px;
+}
+.lib-source-access {
+  font-weight: 650;
+  line-height: 1.5;
 }
 .lib-back,
 .lib-switch button {
@@ -64,6 +68,15 @@
 .lib-pdf {
   height: 76svh;
   border: 1px solid var(--dark);
+}
+.lib-pdf-preview > summary {
+  padding: 12px 0;
+  min-block-size: 48px;
+  cursor: pointer;
+  font-weight: 700;
+}
+.lib-pdf-preview > iframe {
+  margin-top: 6px;
 }
 .lib-link,
 .lib-timeline a {

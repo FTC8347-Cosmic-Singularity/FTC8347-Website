@@ -28,6 +28,11 @@ function clean(e) {
     const field = str(e[k] ?? '', k === 'body' ? 40000 : k === 'extra' ? 5000 : 2048);
     if (field) v[k] = ['image', 'url'].includes(k) ? link(field) : field;
   }
+  if (e.kind === 'resource') {
+    const summary = str(e.summary ?? '', 240);
+    if (summary) v.summary = summary;
+    if (v.url?.startsWith('https://') && e.restrictedLink === true) v.restrictedLink = true;
+  }
   if (e.tags) {
     check(Array.isArray(e.tags) && e.tags.length <= 40);
     v.tags = e.tags.map((t) => str(t, 128, true));
@@ -158,7 +163,7 @@ export function openStore(path, seeds = [], bootstrap = '') {
       const name = str(b.name, 32, true);
       const key = (s) => s.normalize('NFKC').replace(/\s+/g, '').toLowerCase();
       check(!/[\u0000-\u001f\u007f]/.test(name), '分区名称只能有一行');
-      check(!['全部', '未分区', '通用资料', '全部资料'].includes(key(name)), '请换一个分区名称');
+      check(!['全部', '未分区', '通用资料', '全部资料', '全部分区'].includes(key(name)), '请换一个分区名称');
       check(!sections.some((s) => s !== source && key(s.name) === key(name)), '分区名称重复');
       if (b.op === 'add') {
         check(!id);

@@ -300,7 +300,7 @@
 
 .eng-readout,
 .eng-controls .row,
-.eng-controls label span {
+.eng-dimension-head {
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
@@ -324,18 +324,65 @@
 
 .eng-steps {
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 1px;
-}
-
-.eng-steps button {
-  padding: 10px 2px;
-  min-height: 48px;
+  grid-template-rows: auto;
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+  padding: 4px;
+  margin: 0;
   border: 0;
-  background: #29323e;
+  background: #1d2734;
 }
 
-.eng-steps button[aria-pressed='true'] {
-  border-color: var(--fire);
+.eng-steps label {
+  position: relative;
+  min-block-size: 48px;
+  display: grid;
+  place-items: stretch;
+}
+
+.eng-steps input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.eng-stage-label {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(2px, 1vw, 8px);
+  min-block-size: 38px;
+  margin-block: 5px;
+  overflow-wrap: normal;
+  pointer-events: none;
+  transition:
+    background-color var(--ack),
+    color var(--ack);
+}
+.eng-stage-label svg {
+  visibility: hidden;
+}
+.eng-steps input:not(:checked):hover + span {
+  background: #334252;
+}
+.eng-steps input:checked + span {
+  background: #f6f6f7;
+  color: #111820;
+}
+.eng-steps input:checked + span svg {
+  visibility: visible;
+}
+.eng-steps input:focus-visible + span {
+  outline: 2px solid var(--lit);
+  outline-offset: 2px;
+}
+.eng-steps input:active + span {
+  box-shadow: inset 0 0 0 2px currentColor;
 }
 
 .eng-controls {
@@ -345,11 +392,40 @@
   gap: 8px;
 }
 
-.eng-controls label {
-  gap: 0;
+.eng-dimension-head {
+  align-items: center;
+}
+
+.eng-dimension-head label {
+  font-weight: 700;
+}
+
+.eng-unit {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.eng-unit input {
+  width: 5.15rem;
+  padding: 6px 8px;
+  min-height: 48px;
+  font-weight: 700;
+}
+
+.eng-unit input[aria-invalid='true'] {
+  border-color: var(--accent-ink);
+}
+
+.eng-limit {
+  color: var(--accent-ink);
+  line-height: 1.5;
 }
 
 .eng-controls input[type='range'] {
+  display: block;
+  width: 100%;
+  min-height: 32px;
   min-width: 0;
   padding: 0;
   margin: 0;
@@ -433,8 +509,7 @@
   overflow: visible;
   touch-action: pan-y pinch-zoom;
 }
-.eng-stages button,
-.eng-steps button {
+.eng-stages button {
   position: relative;
 }
 .eng-stages button:active svg {
@@ -442,9 +517,6 @@
 }
 .eng-stages button[aria-pressed='true'] span {
   font-weight: 900;
-}
-.eng-steps button[aria-pressed='true'] {
-  box-shadow: inset 0 -4px white;
 }
 @media (prefers-reduced-motion: no-preference) {
   .eng-stages svg {

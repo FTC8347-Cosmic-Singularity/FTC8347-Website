@@ -79,6 +79,29 @@ export async function checkWorkBench(page, go) {
   assert.equal(body.match(/\bPOLYLINE\b/g).length, 2);
   assert.equal(body.match(/\bVERTEX\b/g).length, 8);
   assert.match(body, /EOF\s*$/);
+  const byRange = page.getByRole('slider', { name: '中心距滑块' });
+  await control.fill('199');
+  assert.equal(await byRange.inputValue(), '199');
+  assert.equal(await value(), 199);
+  await control.fill('300');
+  assert.equal(await control.getAttribute('aria-invalid'), 'true');
+  assert.equal(await value(), 199);
+  await control.press('Escape');
+  assert.equal(await control.inputValue(), '199');
+  const stages = page.getByRole('group', { name: '查看生成过程' });
+  const before = stages.getByRole('radio', { name: '生成前' });
+  const after = stages.getByRole('radio', { name: '生成后' });
+  const shape = page.locator('.eng-drawing > svg [fill-rule="evenodd"]');
+  await before.check();
+  assert.equal(await shape.count(), 0);
+  await after.check();
+  assert.equal(await shape.count(), 1);
+  assert.equal(await value(), 199);
+  const source = page.waitForEvent('download');
+  await page.getByRole('button', { name: '下载 · beltGeometry.ts' }).click();
+  const sourceDownload = await source;
+  assert.equal(sourceDownload.suggestedFilename(), 'beltGeometry.ts');
+  assert.match(await readFile(await sourceDownload.path(), 'utf8'), /export function serializeDxf/);
 }
 
 export async function checkCatalog(page, go, baseURL) {

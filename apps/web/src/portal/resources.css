@@ -1,3 +1,69 @@
+.resource-intro {
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
+  align-items: center;
+  min-block-size: 220px;
+  overflow: hidden;
+  background: linear-gradient(112deg, #10151d 46%, #211417 100%);
+  color: white;
+  margin-block-end: 24px;
+}
+.resource-intro > div {
+  z-index: 1;
+  padding: clamp(20px, 4vw, 48px);
+}
+.resource-intro h2 {
+  font-size: clamp(1.7rem, 3.3vw, 3rem);
+  margin-block-end: 10px;
+}
+.resource-intro p {
+  line-height: 1.65;
+  margin-block-end: 20px;
+}
+.resource-intro img {
+  width: 100%;
+  height: auto;
+  transform: scale(1.08);
+  filter: drop-shadow(0 12px 22px #020409c2);
+}
+.resource-intro::after {
+  content: '';
+  position: absolute;
+  inset: auto auto 0 0;
+  width: clamp(44px, 11vw, 152px);
+  border-block-end: 3px solid var(--fire);
+}
+.res-collection {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding: 4px;
+  background: #e5e7ea;
+  width: fit-content;
+  max-width: 100%;
+  margin: 0 0 24px;
+  border: 0;
+  min-inline-size: 0;
+}
+.res-collection .choice {
+  flex: 1 1 auto;
+}
+@media (max-width: 580px) {
+  .resource-intro {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .resource-intro img {
+    max-height: 135px;
+    object-fit: contain;
+    transform: none;
+    margin-bottom: 8px;
+  }
+  .res-collection {
+    width: 100%;
+  }
+}
 .res-library {
   display: grid;
   grid-template-columns: minmax(204px, 21%) minmax(0, 1fr);
@@ -91,7 +157,7 @@
 }
 .res-count :is(select, button) {
   font-weight: 600;
-  min-height: 44px;
+  min-height: 48px;
 }
 .res-count select {
   margin-left: auto;
@@ -138,6 +204,10 @@
   overflow: hidden;
   margin-top: 6px;
 }
+.res-title .res-source-access {
+  font-weight: 700;
+  color: var(--accent-ink);
+}
 .res-glyph {
   width: 48px;
   height: 52px;
@@ -175,8 +245,8 @@
 .res-foot a,
 .res-count .copy-link {
   grid-row: 1;
-  min-width: 44px;
-  min-height: 44px;
+  min-width: 48px;
+  min-height: 48px;
   padding: 6px 10px;
   display: inline-flex;
   align-items: center;
@@ -265,7 +335,7 @@
   .res-bins button {
     padding: 8px 12px;
     gap: 10px;
-    min-height: 46px;
+    min-height: 48px;
     background: #e4e7eb;
     border: none;
   }
@@ -277,7 +347,7 @@
   }
   .res-ops a {
     border: 0;
-    min-height: 44px;
+    min-height: 48px;
     padding: 6px 12px;
     gap: 8px;
   }

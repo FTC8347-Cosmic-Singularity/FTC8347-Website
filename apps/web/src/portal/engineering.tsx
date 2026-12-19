@@ -1,7 +1,10 @@
 import { MechanismSketch } from './mechanism';
 import { DownloadAction } from './transfers';
+import { saveFile } from './downloads';
+import { geometry, serializeDxf, type Geometry } from './beltGeometry';
+import beltGeometrySource from './beltGeometry.ts?raw';
 import { useEffect, useState, useRef, type PointerEvent as ReactPointer } from 'react';
-import { ArrowUpRight, Pause, Play, RotateCcw } from 'lucide-react';
+import { ArrowUpRight, Check, Pause, Play, RotateCcw } from 'lucide-react';
 import type { Entry, PageProps } from './model';
 import './engineering.css';
 
@@ -375,106 +378,70 @@ const fields = [
   ['thickness', '皮筋厚度', 1, 12],
 ] as const;
 
-// For an open belt the two external tangents keep their direction at every
-// offset. The minimum centre distance exceeds the largest sum of wheel radii.
-function geometry({ left, right, distance, thickness }: typeof sample) {
-  const a = left / 2,
-    b = right / 2;
-  const sin = (a - b) / distance;
-  const cos = Math.sqrt(1 - sin * sin);
-  const angle = Math.asin(sin);
-  const length = 2 * distance * cos + Math.PI * (a + b + thickness) + 2 * angle * (a - b);
-  const outline = (offset: number) => {
-    const r = a + offset,
-      s = b + offset;
-    const x = r * sin,
-      y = r * cos,
-      u = distance + s * sin,
-      v = s * cos;
-    const top = ['M', x, -y, 'L', u, -v].join(' ');
-    const bottom = ['L', x, y].join(' ');
-    const path = [
-      top,
-      'A',
-      s,
-      s,
-      0,
-      Number(s > r),
-      1,
-      u,
-      v,
-      bottom,
-      'A',
-      r,
-      r,
-      0,
-      Number(r > s),
-      1,
-      x,
-      -y,
-      'Z',
-    ].join(' ');
-    return { x, y, u, v, path, lines: top + ' M ' + u + ' ' + v + ' ' + bottom };
-  };
-  return {
-    a,
-    b,
-    distance,
-    angle,
-    length,
-    inner: outline(0),
-    outer: outline(thickness),
-    middle: outline(thickness / 2),
-  };
-}
-
-type Geometry = ReturnType<typeof geometry>;
-
-// A DXF polyline's bulge is tan(signed arc sweep / 4). The two closed
-// contours use true circular arcs rather than a tessellation of the SVG.
-function downloadDxf({ inner, outer, angle }: Geometry) {
-  const data: (number | string)[] = [
-    0,
-    'SECTION',
-    2,
-    'HEADER',
-    9,
-    '$INSUNITS',
-    70,
-    4,
-    0,
-    'ENDSEC',
-    0,
-    'SECTION',
-    2,
-    'ENTITIES',
-  ];
-  for (const { x, y, u, v } of [inner, outer]) {
-    data.push(0, 'POLYLINE', 8, '0', 66, 1, 70, 1, 10, 0, 20, 0, 30, 0);
-    for (const [px, py, bulge] of [
-      [x, -y, 0],
-      [u, -v, Math.tan((Math.PI - 2 * angle) / 4)],
-      [u, v, 0],
-      [x, y, Math.tan((Math.PI + 2 * angle) / 4)],
-    ]) {
-      data.push(0, 'VERTEX', 8, '0', 10, px, 20, py, 30, 0, 42, bulge);
-    }
-    data.push(0, 'SEQEND', 8, '0');
-  }
-  data.push(0, 'ENDSEC', 0, 'EOF', '');
-  const file = new Blob([data.join('\r\n')], { type: 'application/dxf' });
-  const a = document.createElement('a');
-  a.href = URL.createObjectURL(file);
-  a.download = 'rubber-band-mm.dxf';
-  a.click();
-  window.setTimeout(() => URL.revokeObjectURL(a.href), 1000);
-}
-
 const steps = [
-  ['生成前', '拖动右轮调整中心距，也可以用尺寸参数精确调整。'],
-  ['外切线', '上下两条直线分别与两轮相切。四个切点决定皮筋在哪里转弯。'],
-  ['生成后', '拖动右轮可调整中心距。红色为皮筋轮廓，虚线为中心线。'],
+  ['生成前', '先布置两轮。拖动右轮或调整中心距。'],
+  ['外切线', '四个切点连接直线和轮缘圆弧。'],
+  ['生成后', '红色为皮筋轮廓，虚线为中心线。'],
 ];
+
+function Dimension({
+  field,
+  value,
+  update,
+}: {
+  field: (typeof fields)[number];
+  value: number;
+  update: (value: number) => void;
+}) {
+  const [key, label, min, max] = field;
+  const [draft, setDraft] = useState<string | null>(null);
+  const number = Number(draft);
+  const invalid = draft !== null && (!Number.isInteger(number) || number < min || number > max);
+  return (
+    <div className="eng-dimension">
+      <div className="eng-dimension-head">
+        <label htmlFor={'belt-' + key}>{label}</label>
+        <div className="eng-unit">
+          <input
+            id={'belt-' + key}
+            type="number"
+            inputMode="numeric"
+            min={min}
+            max={max}
+            step={1}
+            value={draft ?? value}
+            aria-invalid={invalid || undefined}
+            aria-describedby={invalid ? 'belt-limit-' + key : undefined}
+            onChange={(event) => {
+              setDraft(event.target.value);
+              const next = event.target.valueAsNumber;
+              if (Number.isInteger(next) && next >= min && next <= max) update(next);
+            }}
+            onBlur={() => setDraft(null)}
+            onKeyDown={(event) => {
+              if (event.key === 'Enter' || event.key === 'Escape') event.currentTarget.blur();
+            }}
+          />
+          <span aria-hidden="true">mm</span>
+        </div>
+      </div>
+      <input
+        aria-label={label + '滑块'}
+        aria-valuetext={value + ' 毫米'}
+        type="range"
+        min={min}
+        max={max}
+        value={value}
+        onChange={(event) => update(event.target.valueAsNumber)}
+      />
+      {invalid && (
+        <p id={'belt-limit-' + key} className="eng-limit" role="status">
+          请输入 {min}–{max} 毫米之间的整数。
+        </p>
+      )}
+    </div>
+  );
+}
 
 // The viewBox is centered between both shafts. One drawing unit of
 // horizontal travel on the right therefore changes the spacing by two.
@@ -653,18 +620,22 @@ function BandPreview({ intro }: { intro?: string }) {
               setParams((p) => ({ ...p, distance }));
             }}
           />
-          <div className="eng-steps" role="group" aria-label="操作演示">
+          <fieldset className="eng-steps" aria-label="查看生成过程">
             {steps.map(([title], index) => (
-              <button
-                type="button"
-                key={title}
-                aria-pressed={step === index}
-                onClick={() => selectStep(index)}
-              >
-                {title}
-              </button>
+              <label key={title}>
+                <input
+                  type="radio"
+                  name="band-stage"
+                  checked={step === index}
+                  onChange={() => selectStep(index)}
+                />
+                <span className="eng-stage-label">
+                  {title}
+                  <Check size={16} aria-hidden />
+                </span>
+              </label>
             ))}
-          </div>
+          </fieldset>
           <p role="status">{steps[step][1]}</p>
         </div>
         <div className="eng-controls">
@@ -681,31 +652,25 @@ function BandPreview({ intro }: { intro?: string }) {
               <RotateCcw size={18} /> 重置
             </button>
           </div>
-          {fields.map(([key, label, min, max]) => (
-            <label key={key}>
-              <span>
-                {label}
-                <b>{params[key]} mm</b>
-              </span>
-              <input
-                aria-label={label}
-                aria-valuetext={params[key] + ' 毫米'}
-                type="range"
-                min={min}
-                max={max}
+          {fields.map((field) => {
+            const [key] = field;
+            return (
+              <Dimension
+                key={key}
+                field={field}
                 value={params[key]}
-                onChange={(event) => {
+                update={(value) => {
                   setPlaying(false);
-                  setParams({ ...params, [key]: event.target.valueAsNumber });
+                  setParams((current) => ({ ...current, [key]: value }));
                 }}
               />
-            </label>
-          ))}
+            );
+          })}
           <DownloadAction
             className="btn"
             caption="下载皮筋轮廓 DXF"
             filename="皮筋轮廓 DXF"
-            generate={() => downloadDxf(shape)}
+            generate={() => saveFile('rubber-band-mm.dxf', serializeDxf(shape))}
           />
         </div>
       </div>
@@ -747,24 +712,34 @@ export function Tool({ items, slug }: PageProps) {
         <h2>{tool.title}</h2>
         <Photo entry={tool} />
         <BandPreview key={tool.id} intro={tool.body} />
-        <p className="eng-note">示例尺寸可调。中心线长度按两轮外切路径计算，未计入拉伸和预紧量。</p>
+        <p className="eng-note">
+          <strong>中心线长度</strong>按两轮外切路径计算，未计入拉伸和预紧量。
+        </p>
       </section>
       <section className="piece">
         <h2>在 Onshape 中使用</h2>
         <p className="copy">
           下载 DXF 后，在 Onshape 草图中插入文件，单位选毫米。导入的两条闭合轮廓之间就是皮筋截面。
         </p>
-        {!url && <p className="eng-note">生成器的 Onshape 文档链接尚未公开。你可以先下载上方的轮廓。</p>}
+        {!url && <p className="eng-note">Onshape 文档链接待发布。可先下载 DXF，在自己的草图中导入。</p>}
         <div className="row">
           {url ? (
             <a className="btn ink" href={url}>
               在 Onshape 中打开 <ArrowUpRight size={20} />
             </a>
           ) : (
-            <a className="btn ink" href="https://www.onshape.com/">
-              打开 Onshape 官网 <ArrowUpRight size={20} />
-            </a>
+            items.some((item) => item.kind === 'resource' && item.id === 'belt-dxf-guide') && (
+              <a className="btn ink" href="/resources/belt-dxf-guide">
+                查看导入步骤 <ArrowUpRight size={20} aria-hidden />
+              </a>
+            )
           )}
+          <DownloadAction
+            className="btn outline"
+            filename="beltGeometry.ts"
+            caption="下载网页几何源码"
+            generate={() => saveFile('beltGeometry.ts', beltGeometrySource)}
+          />
           <a className="btn outline" href={'/community/feedback?ref=' + encodeURIComponent(tool.id)}>
             反馈问题
           </a>

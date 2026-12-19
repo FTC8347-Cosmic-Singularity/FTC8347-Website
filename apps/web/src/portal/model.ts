@@ -3,6 +3,7 @@ export type Entry = {
   id: string;
   kind: string;
   title: string;
+  summary?: string;
   body?: string;
   category?: string;
   section?: string;
@@ -10,6 +11,7 @@ export type Entry = {
   date?: string;
   image?: string;
   url?: string;
+  restrictedLink?: boolean;
   related?: string;
   extra?: string;
   tags?: string[];

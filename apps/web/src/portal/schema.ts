@@ -20,7 +20,7 @@ export const kinds: Record<string, [string, string, string?, string?]> = {
     '共享资料',
     'resources',
     '作者与许可',
-    '开源资料|CAD 模型|代码仓库|技术教程|工程笔记|文件下载|FTC 知识库|3D 打印|工具推荐|FAQ',
+    '开源资料|CAD 模型|代码仓库|技术教程|工程笔记|公益科普|文件下载|FTC 知识库|3D 打印|工具推荐|FAQ',
   ],
   tool: ['开源工具', 'tool'],
   event: ['日历与报名', 'events', '结束日期（年-月-日）或时间地点', '讲座|比赛|训练|外联|挑战'],

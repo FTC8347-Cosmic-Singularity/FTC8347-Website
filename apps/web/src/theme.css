@@ -22,6 +22,7 @@
   --gutter: max(5.8vw, (100vw - 1550px) / 2);
   --header: 80px;
   --ease: cubic-bezier(0.18, 0.8, 0.24, 1);
+  --ack: 100ms;
   accent-color: var(--accent-ink);
   --dark: #0b0d11;
   --line: #c7cace;
@@ -135,7 +136,7 @@ nav,
 }
 .icon {
   height: 48px;
-  min-width: 44px;
+  min-width: 48px;
   justify-content: center;
 }
 .btn {
@@ -160,7 +161,12 @@ nav,
 }
 .btn:active,
 .icon:active {
-  box-shadow: inset 0 0 0 3px #8887;
+  box-shadow: inset 0 0 0 2px currentColor;
+}
+.btn:disabled {
+  background: #dce0e5;
+  color: #343941;
+  box-shadow: none;
 }
 .btn.ink {
   background: var(--dark);
@@ -188,6 +194,55 @@ nav,
 }
 .btn.outline:hover {
   background: #e3e3df;
+}
+.choice {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-block-size: 48px;
+  min-inline-size: 48px;
+  padding-inline: clamp(8px, 1.2vw, 16px);
+  font-weight: 650;
+  line-height: 1.45;
+  color: inherit;
+  cursor: pointer;
+  transition:
+    background-color var(--ack),
+    color var(--ack);
+}
+.choice > input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.choice .res-check {
+  visibility: hidden;
+}
+.choice:has(:checked) {
+  background: var(--dark);
+  color: white;
+}
+.choice:has(:checked) .res-check {
+  visibility: visible;
+}
+@media (hover: hover) {
+  .choice:not(:has(:checked)):hover {
+    background: color-mix(in srgb, currentColor 10%, transparent);
+  }
+}
+.choice:has(:active) {
+  box-shadow: inset 0 0 0 2px currentColor;
+}
+.choice:has(:focus-visible) {
+  outline: 3px solid var(--accent-ink);
+  outline-offset: 3px;
+  z-index: 1;
 }
 .paper {
   padding: 56px 0 92px;
@@ -347,8 +402,7 @@ dialog {
   max-height: 88dvh;
 }
 dialog::backdrop {
-  background: #02050ac7;
-  backdrop-filter: blur(7px);
+  background: #02050a9c;
 }
 .modal {
   padding: 0 clamp(20px, 4vw, 40px) clamp(20px, 4vw, 40px);
@@ -357,6 +411,18 @@ dialog::backdrop {
 }
 .modal .navitem > a {
   min-height: 38px;
+}
+.decision p {
+  line-height: 1.65;
+}
+.decision .row {
+  justify-content: flex-end;
+  gap: 10px;
+}
+@media (forced-colors: active) {
+  .choice:has(:checked) {
+    box-shadow: inset 0 0 0 2px Highlight;
+  }
 }
 .modal .search {
   gap: 6px;

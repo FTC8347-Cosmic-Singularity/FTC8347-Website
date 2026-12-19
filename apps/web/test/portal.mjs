@@ -104,6 +104,7 @@ test(
     await page.getByLabel('内容类型').selectOption('resource');
     await page.getByRole('button', { name: /新建共享资料/ }).click();
     await page.locator('[name=title]').fill('测试资料');
+    await page.getByLabel('列表简介（选填）').fill('便于检索的简介');
     await page.getByLabel('资料分区').selectOption('mechanical');
     await page
       .locator('input[type=file]')
@@ -117,11 +118,25 @@ test(
     await click('立即公开');
     await page.getByText('已保存', { exact: true }).waitFor();
     assert.equal(await (await fetch(baseURL + href)).text(), 'portal');
+    const site = await (await fetch(baseURL + '/portal/site')).json();
+    assert.equal(site.items.find((item) => item.title === '测试资料').summary, '便于检索的简介');
     await page.locator('.port-letter').filter({ hasText: '测试资料' }).getByText('撤下').click();
     await page.getByRole('dialog').getByRole('button', { name: '确认撤下' }).click();
     await delay(250);
     assert.equal((await fetch(baseURL + href)).status, 404);
     await checkAdmin(page, go);
+    await go('/resources?collection=education');
+    const usage = page.getByRole('group', { name: '按用途浏览' });
+    assert.ok(await usage.getByRole('radio', { name: '公益科普' }).isChecked());
+    const cad = page.locator('.res-row').filter({ hasText: '大字与触感标签底座' });
+    const source = page.waitForEvent('download');
+    await cad.getByRole('button', { name: /下载/ }).click();
+    assert.equal((await source).suggestedFilename(), 'tactile-label-holder.scad');
+    await usage.getByRole('radio', { name: '公益科普' }).press('ArrowLeft');
+    assert.equal(new URL(page.url()).searchParams.get('collection'), 'technical');
+    await page.getByRole('link', { name: '在飞书查看 · BIOBUZZ 工程笔记与定稿' }).waitFor();
+    assert.ok(await page.getByText('飞书需授权').first().isVisible());
+    assert.equal(await cad.count(), 0);
     await go('/resources');
     await page.getByRole('button', { name: /机械区/ }).click();
     await page.getByLabel('搜索资料').fill('连接板');

@@ -12,18 +12,35 @@ import {
   Pencil,
   Settings2,
   LockKeyhole,
+  Accessibility,
+  Wrench,
+  Check,
 } from 'lucide-react';
 import type { Entry, PageProps } from './model';
 import { request, type User } from './client';
-import { saveFile, downloadableBlock } from './downloads';
+import { saveFile, downloadableBlock, isFeishuLink } from './downloads';
 import { usePublicIndex } from './publicIndex';
 import { SectionIcon } from './sectionIcon';
 import { useCopyReceipt, CopyLink, DownloadAction } from './transfers';
 import './resources.css';
 
-type Resource = Entry & { path?: string; summary?: string };
+type Resource = Entry & { path?: string };
 const emptySections: NonNullable<PageProps['sections']> = [];
-const initial = { section: '', q: '', category: '', tag: '', sort: '' };
+const technicalTypes = new Set([
+  '开源资料',
+  '技术教程',
+  '工程笔记',
+  'CAD 模型',
+  '代码仓库',
+  '3D 打印',
+  'FTC 知识库',
+]);
+const collections = [
+  { id: '', label: '全部资料' },
+  { id: 'technical', label: '技术文档' },
+  { id: 'education', label: '公益科普' },
+] as const;
+const initial = { collection: '', section: '', q: '', category: '', tag: '', sort: '' };
 type Filter = typeof initial;
 function query(filter: Filter) {
   const p = new URLSearchParams();
@@ -33,7 +50,9 @@ function query(filter: Filter) {
 function useFilters(clear: () => void) {
   const [filter, set] = useState(() => {
     const params = new URLSearchParams(location.search);
-    return Object.fromEntries(Object.keys(initial).map((k) => [k, params.get(k) ?? ''])) as Filter;
+    const values = Object.fromEntries(Object.keys(initial).map((k) => [k, params.get(k) ?? ''])) as Filter;
+    if (!collections.some((option) => option.id === values.collection)) values.collection = '';
+    return values;
   });
   function change(patch: Partial<Filter>) {
     clear();
@@ -64,6 +83,7 @@ function ResourceRow({
 }) {
   const destination = r.path ? '/work' + r.path : r.kind === 'tool' ? '/tool/' + r.id : '/resources/' + r.id;
   const download = extract(r);
+  const feishu = isFeishuLink(r.url);
   const Glyph =
     r.category === '代码仓库'
       ? Code2
@@ -85,10 +105,11 @@ function ResourceRow({
                 <Pin size={16} /> 置顶
               </strong>
             )}
-            {[section, r.category, r.date].filter(Boolean).join('　/　')}
+            {[section, r.category, r.date].filter(Boolean).join(' · ')}
           </div>
           <h3>{r.title}</h3>
-          {r.kind === 'resource' && r.category === 'FAQ' && <p>{r.body}</p>}
+          {(r.summary || r.category === 'FAQ') && <p>{r.summary || r.body}</p>}
+          {r.restrictedLink && <p className="res-source-access">{feishu ? '飞书需授权' : '原文需授权'}</p>}
         </div>
       </a>
       <div className="res-actions">
@@ -108,8 +129,13 @@ function ResourceRow({
         ) : download ? (
           <DownloadAction filename={download[1]} generate={() => saveFile(download[1], download[2])} />
         ) : r.url?.startsWith('https://') && r.kind !== 'tool' ? (
-          <a href={r.url} target="_blank" rel="noopener noreferrer" aria-label={'打开原站 · ' + r.title}>
-            原站
+          <a
+            href={r.url}
+            target="_blank"
+            rel="noopener noreferrer"
+            aria-label={(feishu ? '在飞书查看 · ' : '打开原站 · ') + r.title}
+          >
+            {feishu ? '飞书原文' : '原文'}
             <ArrowUpRight size={19} />
           </a>
         ) : (
@@ -133,7 +159,7 @@ export function ResourceShelf({
 }: PageProps & { workspace?: boolean }) {
   const clipboard = useCopyReceipt();
   const { filter, change } = useFilters(clipboard.clear);
-  const { section, category, q, tag, sort } = filter;
+  const { collection, section, category, q, tag, sort } = filter;
   const [role, setRole] = useState('');
   const { rows, pending, failed } = usePublicIndex(!!workspace);
   const extra = rows
@@ -166,9 +192,15 @@ export function ResourceShelf({
   ];
   const byId = new Map(sections.map((s) => [s.id, s.name]));
   const sectionOf = (r: Resource) => (r.section && byId.has(r.section) ? r.section : 'general');
-  const bins = [{ id: '', name: '全部资料' }, ...sections];
+  const bins = [{ id: '', name: '全部分区' }, ...sections];
   if (resources.some((i) => sectionOf(i) === 'general')) bins.push({ id: 'general', name: '通用资料' });
-  const group = resources.filter((r) => !section || sectionOf(r) === section);
+  const collectionItems = resources.filter((r) => {
+    if (collection === 'technical')
+      return technicalTypes.has(r.category ?? '') || r.tags?.includes('技术文档');
+    if (collection === 'education') return r.category === '公益科普' || r.tags?.includes('公益科普');
+    return true;
+  });
+  const group = collectionItems.filter((r) => !section || sectionOf(r) === section);
   const categories = unique([
     ...group.map((i) => i.category ?? ''),
     ...(group.some(hasFile) ? ['文件下载'] : []),
@@ -206,125 +238,167 @@ export function ResourceShelf({
   const titleCounts = new Map<string, number>();
   for (const item of results) titleCounts.set(item.title, (titleCounts.get(item.title) ?? 0) + 1);
   return (
-    <div className="res-library">
-      <aside>
-        <div role="group" aria-label="资料分区" className="res-bins">
-          {bins.map(({ id, name }) => {
-            return (
-              <button
-                key={id}
-                aria-pressed={section === id}
-                onClick={() => change({ section: id, category: '', tag: '' })}
-              >
-                <SectionIcon id={id} size={22} />
-                <span>{name}</span>
-                <b>{id ? resources.filter((r) => sectionOf(r) === id).length : resources.length}</b>
-              </button>
-            );
-          })}
-        </div>
-        <div className="res-ops">
-          {canEdit && (
-            <>
-              <a className="btn" href={manage + '&new=1' + (byId.has(section) ? '&section=' + section : '')}>
-                <Plus size={20} />
-                新建资料
-              </a>
-              <a href={manage}>
-                <Settings2 size={20} />
-                {role === 'admin' ? '管理资料与分区' : '管理资料'}
-              </a>
-            </>
-          )}
-          {workspace && (
-            <a href="/work/resources?team=1">
-              <LockKeyhole size={20} />
-              队内资料
+    <>
+      {items.some((item) => item.kind === 'tool' && item.id === 'rubber-band') && (
+        <section className="resource-intro" aria-labelledby="resource-intro-heading">
+          <div>
+            <h2 id="resource-intro-heading">皮筋轮廓生成器</h2>
+            <p>拖动带轮或输入尺寸，生成可导入 CAD 的 DXF。</p>
+            <a className="btn signal" href="/tool/rubber-band">
+              在线试用皮筋生成器 <ArrowUpRight size={20} aria-hidden />
             </a>
-          )}
-          <a href="/community/contribute?ref=resources">
-            <ArrowUpRight size={20} />
-            投稿资料
-          </a>
-        </div>
-      </aside>
-      <div className="res-main" aria-busy={pending}>
-        <div className="res-find" role="search">
-          <label className="res-query">
-            <Search size={22} />
-            <input
-              type="search"
-              aria-label="搜索资料"
-              placeholder="搜索资料、代码、关键词"
-              maxLength={120}
-              value={q}
-              onChange={(e) => change({ q: e.target.value })}
-            />
-          </label>
-          <select
-            aria-label="资料类型"
-            value={category}
-            onChange={(e) => change({ category: e.target.value })}
-          >
-            <option value="">全部类型</option>
-            {categories.map((v) => (
-              <option key={v}>{v}</option>
-            ))}
-          </select>
-          <select aria-label="资料标签" value={tag} onChange={(e) => change({ tag: e.target.value })}>
-            <option value="">全部标签</option>
-            {tags.map((v) => (
-              <option key={v}>{v}</option>
-            ))}
-          </select>
-        </div>
-        <div className="res-count">
-          <h2 className="result-count">
-            <span role="status">{results.length} 条资料</span>
-          </h2>
-          <CopyLink
-            clipboard={clipboard}
-            id="$filters"
-            title="当前资料列表"
-            href={'/resources' + query(filter)}
-            caption="分享列表"
-          />
-          {(q || category || tag || section || sort) && <button onClick={resetAndFocus}>清除筛选</button>}
-          <select value={sort} aria-label="排列方式" onChange={(e) => change({ sort: e.target.value })}>
-            <option value="">默认排序</option>
-            <option value="date">日期优先</option>
-            <option value="title">按标题</option>
-          </select>
-        </div>
-        {failed && <p role="alert">工作区资料暂时未载入，请稍后刷新。</p>}
-        {!pending && !results.length && (
-          <div className="res-empty">
-            <h3>{!group.length ? '这个分区还没有资料' : '没有匹配的资料'}</h3>
-            <button className="btn ink" onClick={resetAndFocus}>
-              查看全部资料
-            </button>
           </div>
-        )}
-        {results.map((r) => (
-          <ResourceRow
-            key={r.id}
-            r={r}
-            duplicate={titleCounts.get(r.title)! > 1}
-            section={byId.get(r.section ?? '') ?? '通用资料'}
-            canEdit={canEdit}
-            params={query(filter)}
-            clipboard={clipboard}
-          />
+          <img src="/assembly-pulley.webp" alt="" width={1360} height={612} />
+        </section>
+      )}
+      <fieldset className="res-collection" aria-label="按用途浏览">
+        {collections.map(({ id, label }) => (
+          <label className="choice" key={id}>
+            <input
+              type="radio"
+              name="resource-collection"
+              checked={collection === id}
+              onChange={() => change({ collection: id, section: '', category: '', tag: '' })}
+            />
+            {id === 'technical' ? (
+              <Wrench size={19} aria-hidden />
+            ) : id === 'education' ? (
+              <Accessibility size={19} aria-hidden />
+            ) : (
+              <BookOpen size={19} aria-hidden />
+            )}
+            <span>{label}</span>
+            <Check className="res-check" size={16} aria-hidden />
+          </label>
         ))}
-        <div className="row res-foot">
-          <a href="/community/question?ref=resources">
-            向战队提问 <ArrowUpRight size={19} />
-          </a>
-          <a href="/tool">
-            开源工具 <ArrowUpRight size={19} />
-          </a>
+      </fieldset>
+      <div className="res-library">
+        <aside>
+          <div role="group" aria-label="资料分区" className="res-bins">
+            {bins.map(({ id, name }) => {
+              return (
+                <button
+                  key={id}
+                  aria-pressed={section === id}
+                  onClick={() => change({ section: id, category: '', tag: '' })}
+                >
+                  <SectionIcon id={id} size={22} />
+                  <span>{name}</span>
+                  <b>
+                    {id ? collectionItems.filter((r) => sectionOf(r) === id).length : collectionItems.length}
+                  </b>
+                </button>
+              );
+            })}
+          </div>
+          <div className="res-ops">
+            {canEdit && (
+              <>
+                <a
+                  className="btn"
+                  href={manage + '&new=1' + (byId.has(section) ? '&section=' + section : '')}
+                >
+                  <Plus size={20} />
+                  新建资料
+                </a>
+                <a href={manage}>
+                  <Settings2 size={20} />
+                  {role === 'admin' ? '管理资料与分区' : '管理资料'}
+                </a>
+              </>
+            )}
+            {workspace && (
+              <a href="/work/resources?team=1">
+                <LockKeyhole size={20} />
+                队内资料
+              </a>
+            )}
+            <a href="/community/contribute?ref=resources">
+              <ArrowUpRight size={20} />
+              投稿资料
+            </a>
+          </div>
+        </aside>
+        <div className="res-main" aria-busy={pending}>
+          <div className="res-find" role="search">
+            <label className="res-query">
+              <Search size={22} />
+              <input
+                type="search"
+                aria-label="搜索资料"
+                placeholder="搜索资料、代码、关键词"
+                maxLength={120}
+                value={q}
+                onChange={(e) => change({ q: e.target.value })}
+              />
+            </label>
+            <select
+              aria-label="资料类型"
+              value={category}
+              onChange={(e) => change({ category: e.target.value })}
+            >
+              <option value="">全部类型</option>
+              {categories.map((v) => (
+                <option key={v}>{v}</option>
+              ))}
+            </select>
+            <select aria-label="资料标签" value={tag} onChange={(e) => change({ tag: e.target.value })}>
+              <option value="">全部标签</option>
+              {tags.map((v) => (
+                <option key={v}>{v}</option>
+              ))}
+            </select>
+          </div>
+          <div className="res-count">
+            <h2 className="result-count">
+              <span role="status">{results.length} 条资料</span>
+            </h2>
+            <CopyLink
+              clipboard={clipboard}
+              id="$filters"
+              title="当前资料列表"
+              href={'/resources' + query(filter)}
+              caption="分享列表"
+            />
+            {(q || category || tag || section || sort || collection) && (
+              <button onClick={resetAndFocus}>清除筛选</button>
+            )}
+            <select value={sort} aria-label="排列方式" onChange={(e) => change({ sort: e.target.value })}>
+              <option value="">默认排序</option>
+              <option value="date">日期优先</option>
+              <option value="title">按标题</option>
+            </select>
+          </div>
+          {failed && <p role="alert">工作区资料暂时未载入，请稍后刷新。</p>}
+          {!pending && !results.length && (
+            <div className="res-empty">
+              <h3>{!group.length ? '这个分类还没有资料' : '没有匹配的资料'}</h3>
+              <button className="btn ink" onClick={resetAndFocus}>
+                查看全部资料
+              </button>
+            </div>
+          )}
+          {results.map((r) => (
+            <ResourceRow
+              key={r.id}
+              r={r}
+              duplicate={titleCounts.get(r.title)! > 1}
+              section={byId.get(r.section ?? '') ?? '通用资料'}
+              canEdit={canEdit}
+              params={query(filter)}
+              clipboard={clipboard}
+            />
+          ))}
+          <div className="row res-foot">
+            <a href="/community/question?ref=resources">
+              向战队提问 <ArrowUpRight size={19} />
+            </a>
+            <a href="/tool">
+              开源工具 <ArrowUpRight size={19} />
+            </a>
+          </div>
         </div>
       </div>
-    </div>
+    </>
   );
 }
