@@ -670,3 +670,101 @@ main .paper :is(.work-profile, .port-signin) h1 {
     max-width: 90%;
   }
 }
+
+.gh-avatar {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  object-fit: cover;
+  flex: none;
+  display: grid;
+  place-items: center;
+  background: #c21c30;
+  color: white;
+}
+.tools .account:has(.gh-id) {
+  padding: 5px 12px 5px 7px;
+  min-height: 48px;
+}
+.gh-id {
+  display: grid;
+  text-align: left;
+  line-height: 1.15;
+  gap: 3px;
+}
+.gh-id b {
+  max-width: min(12vw, 150px);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.gh-id small {
+  font-size: 0.78rem;
+  letter-spacing: 0.06em;
+}
+.gh-profile {
+  display: flex;
+  align-items: center;
+  gap: clamp(14px, 3vw, 32px);
+  overflow-wrap: anywhere;
+  padding-block: 20px;
+  border-bottom: 2px solid currentColor;
+}
+.gh-profile .gh-avatar {
+  width: clamp(54px, 11vw, 100px);
+  height: auto;
+  aspect-ratio: 1;
+  font-size: 2rem;
+}
+.gh-profile h2 {
+  font-size: clamp(1.3rem, 3vw, 2.2rem);
+  letter-spacing: -0.025em;
+  margin: 0 0 0.3em;
+  text-transform: none;
+}
+.gh-profile p {
+  margin: 0.45em 0 0;
+  font-size: 1rem;
+}
+.gh-account {
+  max-width: 46rem;
+  margin-inline: auto;
+  gap: 24px;
+  padding-block: 30px;
+}
+.gh-account summary {
+  cursor: pointer;
+  line-height: 48px;
+  font-weight: 700;
+}
+.gh-account .btn {
+  min-height: 48px;
+  justify-content: center;
+}
+.gh-account .row {
+  flex-wrap: wrap;
+}
+@media (max-width: 640px) {
+  .tools .account:has(.gh-id) {
+    padding: 0;
+    gap: 0;
+  }
+}
+@media (max-width: 414px) {
+  .top:has(.gh-id) .brand span {
+    display: none;
+  }
+  .top:has(.gh-id) {
+    gap: 2px;
+  }
+}
+@media (max-width: 700px) {
+  .tools .account .gh-id {
+    display: grid;
+    margin-left: 6px;
+    font-size: 0.875rem;
+  }
+  .gh-id b {
+    max-width: clamp(64px, 22vw, 125px);
+  }
+}

@@ -1,3 +1,4 @@
+import { useIdentity } from './identity';
 import { DecisionLayer } from './decision';
 import { lazy, Suspense, useEffect } from 'react';
 import { createRoot } from 'react-dom/client';
@@ -21,7 +22,7 @@ function LoginResult({ user }: { user?: Account }) {
       ['AWAITING_APPROVAL', '入队申请正在等待管理员复核。'],
       [
         'INVITATION_INVALID',
-        '工作区邀请有误、已过期、已撤回或已使用。已提交申请请等待复核，否则请联系管理员重发。',
+        '网站或工作区邀请有误、已过期、已撤回或已使用。已提交申请请等待复核，否则请联系管理员重发。',
       ],
       ['FLOW_EXPIRED', '登录请求已过期，请从本页重新开始。'],
       ['REAUTH_REQUIRED', '绑定前请先退出并重新登录网站账号。'],
@@ -52,7 +53,8 @@ function canOpen(user: Account, site: Site) {
 }
 function App() {
   const site = useApi<Site>('/site'),
-    user = useApi<Account>('/auth/me');
+    user = useIdentity(true);
+  const member = !!user.value?.roles.length;
   const collection = ['/members', '/posts', '/seasons', '/resources', '/search'].includes(path);
   const work = ['/studio', '/archive', '/accounts'].includes(path),
     auth = path === '/auth/complete',
@@ -61,13 +63,13 @@ function App() {
   const detail = useApi<Content>(
     collection || work || auth || (checkingUser && path.startsWith('/resources/'))
       ? null
-      : (user.value && path.startsWith('/resources/') ? '/team' : '') +
+      : (member && path.startsWith('/resources/') ? '/team' : '') +
           '/resolve?path=' +
           encodeURIComponent(path),
   );
   const c = detail.value;
   const emptyHome = workspace && path === '/' && detail.error?.status === 404;
-  const account = auth || emptyHome || work || (team && !user.value);
+  const account = auth || emptyHome || work || (team && !member);
   useEffect(() => {
     document.title = [
       path !== '/' && (c?.title || labels[path.slice(1)]),
@@ -108,7 +110,7 @@ function App() {
         ) : path === '/resources' && checkingUser ? (
           <Notice />
         ) : collection ? (
-          <Collection site={data} signed={!!user.value} />
+          <Collection site={data} signed={member} />
         ) : c ? (
           <Article site={data} content={c} />
         ) : (

@@ -75,7 +75,7 @@ type Command = {
 type Action = Command | { invitation: Invitation };
 type Tools = { me: Me; revision: number; open: (action: Action) => void; audit: (id: string) => void };
 
-const roleText = (roles: string[]) => roles.map((r) => roleNames[r] || r).join('、');
+const roleText = (roles: string[]) => roles.map((r) => roleNames[r] || r).join('、') || '访客';
 const isPortal = (user: Me | Person) => user.identities?.some((i) => i.issuer === portal);
 const recoverable = (user: Person) => user.identities?.filter((i) => i.issuer !== portal) ?? [];
 const issuer = (i: Identity) => (i.issuer === portal ? '门户账号' : i.issuer);
@@ -920,9 +920,11 @@ function unlink(i: Me['identities'][number]): Command {
     },
   };
 }
+import { Identity as GithubIdentity } from './identity';
 function Profile({ me, open, revision }: Tools) {
   return (
     <>
+      {me.github && <GithubIdentity user={me} />}
       <div className="acct-line acct-profile">
         <h3>{me.label}</h3>
         <span>{roleText(me.roles)}</span>
@@ -940,7 +942,7 @@ function Profile({ me, open, revision }: Tools) {
               管理门户身份
               <ArrowUpRight size={18} />
             </a>
-          ) : me.identities.length > 1 ? (
+          ) : !me.github && me.identities.length > 1 ? (
             <button className="acct-red" onClick={() => open(unlink(i))}>
               解除绑定
             </button>
@@ -949,25 +951,27 @@ function Profile({ me, open, revision }: Tools) {
           )}
         </article>
       ))}
-      <div className="acct-stack acct-providers">
-        <h3>绑定其他登录身份</h3>
-        <Read<{ providers: Provider[] }> key={revision} url="/auth/providers">
-          {({ providers }) =>
-            providers.length ? (
-              <div className="acct-line">
-                {providers.map((p) => (
-                  <button key={p.id} onClick={() => open(bind(p))}>
-                    {p.label}
-                    <ArrowUpRight size={17} />
-                  </button>
-                ))}
-              </div>
-            ) : (
-              <p>当前未配置可绑定的登录方式。</p>
-            )
-          }
-        </Read>
-      </div>
+      {!me.github && (
+        <div className="acct-stack acct-providers">
+          <h3>绑定其他登录身份</h3>
+          <Read<{ providers: Provider[] }> key={revision} url="/auth/providers">
+            {({ providers }) =>
+              providers.length ? (
+                <div className="acct-line">
+                  {providers.map((p) => (
+                    <button key={p.id} onClick={() => open(bind(p))}>
+                      {p.label}
+                      <ArrowUpRight size={17} />
+                    </button>
+                  ))}
+                </div>
+              ) : (
+                <p>当前未配置可绑定的登录方式。</p>
+              )
+            }
+          </Read>
+        </div>
+      )}
     </>
   );
 }

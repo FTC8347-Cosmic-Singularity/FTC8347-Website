@@ -1,5 +1,5 @@
 /// <reference types="vite/client" />
-import { useEffect, useState } from 'react';
+import { useReducer, useEffect, useState } from 'react';
 export type Reference = { id: string; title: string; path: string };
 export type Link = { label: string; href?: string; closedText?: string };
 export type Menu = { label: string; target: Link | null; children: Link[] };
@@ -18,7 +18,13 @@ export type Site = {
   categories: Reference[];
   currentSeason: Reference | null;
 };
-export type Account = { id: string; label: string; roles: string[] };
+export type Account = {
+  github?: { id: string; login: string | null; name: string | null } | null;
+  portal?: string | null;
+  id: string;
+  label: string;
+  roles: string[];
+};
 export type LoginMethods = { demo: boolean; providers: { label: string; id: string }[] };
 export type Page<T> = {
   items: T[];
@@ -138,6 +144,7 @@ export async function api<T>(url: string, data?: unknown, method = 'POST', signa
   return result;
 }
 export function useApi<T>(url: string | null) {
+  const [revision, refresh] = useReducer((x: number) => x + 1, 0);
   const [state, set] = useState<{ url: string; value?: T; error?: RequestError }>();
   useEffect(() => {
     if (!url) return;
@@ -150,8 +157,8 @@ export function useApi<T>(url: string | null) {
         if (!c.signal.aborted) set({ url, error });
       });
     return () => c.abort();
-  }, [url]);
-  return state && state.url === url ? state : ({} as { value?: T; error?: RequestError });
+  }, [url, revision]);
+  return { ...(state && state.url === url ? state : ({} as { value?: T; error?: RequestError })), refresh };
 }
 export const labels: Record<string, string> = {
   studio: '内容工作台',

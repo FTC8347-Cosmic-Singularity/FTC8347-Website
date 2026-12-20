@@ -1,3 +1,4 @@
+import { Badge, GithubAccount, useIdentity } from './identity';
 import { DecisionLayer } from './decision';
 import { rememberRow, useReadingPosition } from './portal/readingPosition';
 import { createRoot } from 'react-dom/client';
@@ -73,8 +74,18 @@ function Reviewed() {
     </section>
   );
 }
-function Shell({ items, wall, workspace, sections: departments }: PublicData) {
+function Shell({ githubOnly, items, wall, workspace, sections: departments }: PublicData) {
   useReadingPosition();
+  const { value: user, error } = useIdentity(!!githubOnly);
+  const waiting = githubOnly && !user && !error;
+  const account =
+    githubOnly &&
+    (!user?.portal ||
+      new URLSearchParams(location.search).has('account') ||
+      location.hash.startsWith('#invite'));
+  const title = page === 'manage' && account ? (user ? '我的账号' : '登录或注册') : heading;
+  const link = githubOnly ? '/manage?account' : '/manage';
+  const caption = githubOnly ? (waiting ? '…' : user ? '我的账号' : '登录 / 注册') : '登录与管理';
   const home = items.find((i) => i.kind === 'home'),
     name = home?.title || 'FTC Robotics',
     team = home?.category || 'FTC';
@@ -103,8 +114,8 @@ function Shell({ items, wall, workspace, sections: departments }: PublicData) {
     ));
   const current = items.find((i) => i.id === slug);
   useEffect(() => {
-    document.title = [current?.title, page && heading, name + ' · FTC ' + team].filter(Boolean).join(' | ');
-  }, [name, team, current]);
+    document.title = [current?.title, page && title, name + ' · FTC ' + team].filter(Boolean).join(' | ');
+  }, [name, team, current, title]);
   const Section = Object.hasOwn(sections, page) ? sections[page] : undefined;
   return (
     <LogoContext.Provider value={home?.url || '/orbit.svg'}>
@@ -131,9 +142,19 @@ function Shell({ items, wall, workspace, sections: departments }: PublicData) {
             <a href="/search" aria-label="搜索" className="icon">
               <Search />
             </a>
-            <a className="account" href="/manage" aria-label="登录与网站管理">
-              <UserRound size={20} />
-              <span>登录与管理</span>
+            <a
+              className="account"
+              href={link}
+              aria-label={user ? undefined : githubOnly ? caption : '登录与网站管理'}
+            >
+              {user ? (
+                <Badge user={user} />
+              ) : (
+                <>
+                  <UserRound size={20} />
+                  <span>{caption}</span>
+                </>
+              )}
             </a>
             <button
               className="port-menu"
@@ -155,8 +176,8 @@ function Shell({ items, wall, workspace, sections: departments }: PublicData) {
               <ArrowUpRight />
             </a>
             {links(visible)}
-            <a href="/manage">
-              网站管理
+            <a href={link}>
+              {githubOnly ? caption : '网站管理'}
               <ArrowUpRight />
             </a>
           </div>
@@ -190,7 +211,7 @@ function Shell({ items, wall, workspace, sections: departments }: PublicData) {
                 <a className="crumb" href="/">
                   <ArrowLeft size={18} aria-hidden /> 首页
                 </a>
-                <h1>{heading}</h1>
+                <h1>{waiting && page === 'manage' ? '账号' : title}</h1>
                 {Object.hasOwn(drawings, page) && !slug && (
                   <div className={'drawing drawing-' + drawings[page]} aria-hidden>
                     {page === 'brand' && home?.url ? (
@@ -207,7 +228,17 @@ function Shell({ items, wall, workspace, sections: departments }: PublicData) {
                 <Community {...props} wall={wall} />
               ) : page === 'manage' ? (
                 <Suspense fallback={<p>正在加载…</p>}>
-                  <Manage />
+                  {waiting ? (
+                    <p role="status">正在核验账号…</p>
+                  ) : account ? (
+                    error && error.status !== 401 ? (
+                      <p role="alert">{error.message}</p>
+                    ) : (
+                      <GithubAccount key={user?.id} user={user} />
+                    )
+                  ) : (
+                    <Manage key={user?.id} github={githubOnly} />
+                  )}
                 </Suspense>
               ) : page === 'search' ? (
                 <Find {...props} />
@@ -228,7 +259,7 @@ function Shell({ items, wall, workspace, sections: departments }: PublicData) {
           <div className="row">
             {visible.includes('community') && <a href="/community">交流与报名</a>}
             {workspace && <a href="/work/">队员工作区</a>}
-            <a href="/manage">网站管理</a>
+            <a href={link}>{githubOnly ? caption : '网站管理'}</a>
             <a href="#top">返回顶部 ↑</a>
           </div>
         </div>

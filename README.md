@@ -47,7 +47,7 @@ pnpm portal
 - Send each new member a private, single-use invitation. They can open it directly or paste it on the registration page. The portal signs them in after registration.
 - Manage resource sections at `/manage?kind=resource`. Admins can rename and reorder sections, pin resources and move a whole section. Editors can assign new and unfiled resources. Public workspace entries appear under matching category or tag names.
 - 点击或轻触首页机械环即可加速，也可以聚焦后按 Enter。使用暂停键可随时停住或继续播放。开启系统减动设置时显示静帧，上传自定义封面后优先展示原图。
-- 站内搜索支持关键词与栏目组合筛选。可复制筛选后的资料列表或日历日期链接。打开详情再返回时，页面会定位到原条目。队内资料只在登录后的工作区提供。
+- 站内搜索支持关键词与栏目组合筛选。可复制筛选后的资料列表或日历日期链接。打开详情再返回时，页面会定位到原条目。队内资料只向有队内权限的账号提供。
 - 赛季页可对比各版机构。已发布的 Intake、Transfer、Shooter 暂无工程记录时，会显示标明用途的原理示意。皮筋工具支持拖动右轮或按方向键调整中心距，按 Esc 可取消本次拖动。导出的 DXF 含内外两条闭合轮廓，单位为毫米。
 - 在「网站管理 → 账号与邀请」选择身份，单独分享一次性链接。收件人可以直接打开或在注册页粘贴链接。验证后刷新可继续，注册成功后自动登录。邀请未使用前请勿公开地址栏内容。
 - 访问 `/manage?kind=resource` 管理门户资料。管理员可增删、排序和重命名分区，置顶、移动单条或整区资料。清空分区后才能删除，包括已撤下的资料。编辑可在发布时选择分区、给未分区的资料归类。资料页支持组合筛选和分享筛选后的地址。工作区公开资料按同名分类或标签显示，访问控制仍由工作区负责。
@@ -57,19 +57,21 @@ pnpm portal
 - Run `pnpm test:portal` with Edge or Chrome to check registration, publishing and moderation. Local HTTP binds to loopback. Use HTTPS for public access.
 - 运行 `pnpm test:portal` 测试发布、报名与审核流程。浏览器测试使用 Edge 或 Chrome。本地 HTTP 仅绑定回环地址，公开运行需启用 HTTPS。
 
-### Optional shared sign-in / 可选的同站登录
+### GitHub sign-in / 官网统一登录
 
-In a combined deployment, open a private invitation link or paste the link or code at `/manage`. A website invitation from “账号与邀请” creates a username and password. A workspace invitation or recovery code from `/work/accounts` uses the recipient’s own third-party account and requires administrator review. Keep the original letter case. After approval, sign in with the same provider without reusing the invitation.
+On the combined HTTPS site, GitHub is the only sign-in method. First sign-in creates a visitor account with no team access. Website invitations grant the assigned portal role. Workspace invitations require administrator approval. Standalone local demos retain their own sign-in flows.
 
-启用同站登录后，直接打开私发的邀请链接，或在 `/manage` 点「使用邀请码注册」粘贴链接或代码。网站管理「账号与邀请」发出的网站邀请用于设置用户名和密码。由 `/work/accounts` 发出的工作区邀请和身份恢复码区分大小写，需使用本人第三方账号授权并等待管理员复核。通过后用同一账号登录，无需再次输入邀请码。
+正式站点只接受 GitHub 授权。公开页面可匿名浏览。首次授权自动创建访客账号，访客可查看自己的账号详情，无法读取队内资料、内部档案或管理后台。身份由 GitHub 数字 ID 确定。每次授权更新用户名和公开姓名，头像从 GitHub 加载。网站不保存 GitHub 访问令牌。
+
+在 `/manage?account` 打开「使用队伍邀请」，也可直接打开邀请链接。网站邀请由「网站管理 → 账号与邀请」签发，授权后获得指定角色。工作区邀请由 `/work/accounts` 签发，区分大小写，需管理员复核。已注册访客可用同一个 GitHub 账号接受邀请。请私下传递邀请码。
 
 By default the portal and editorial service run independently. To combine them on one HTTPS origin, build with `pnpm build:landing` and `pnpm build:workspace`. Run the portal with TLS, `PORTAL_WORKSPACE=true`, `WORKSPACE_PORT=18347` and `WORKSPACE_WEB` pointing to the absolute path of `apps/web/dist/work`. Start the API on loopback with `PORT=18347`, `PORTAL_DATABASE` set to the initialized portal SQLite file and identical public HTTPS values for `API_ORIGIN` and `WEB_ORIGIN`. Use PostgreSQL and a durable revocation log in production. Keep both databases and uploads outside the web root.
 
 默认两套应用独立运行。启用联动时，依次运行 `pnpm build:landing` 和 `pnpm build:workspace`。门户启用 TLS 和 `PORTAL_WORKSPACE=true`，将 `WORKSPACE_PORT` 设为 18347，`WORKSPACE_WEB` 指向 `apps/web/dist/work` 的绝对路径。API 仅在回环地址监听同一端口，`PORTAL_DATABASE` 指向门户已初始化的 SQLite 文件，`API_ORIGIN` 和 `WEB_ORIGIN` 都填公开的 HTTPS 源站地址。生产环境使用 PostgreSQL 和持久化撤销记录。数据库及原始附件必须放在公开目录之外。
 
-Invite the first administrator through the portal. Manage local roles at `/manage`. Inbox staff have no editorial access. Members can read internal resources. Editors can publish directly in the portal and submit drafts in the workspace. Publishers review drafts and archivists maintain private records. Administrators can pause publication in `/work/accounts`. The two editors keep separate records. The portal lists approved public work through `/api/v1/public-index`. To enable optional third-party sign-in, register the callback in the configuration example, then link an identity from a recently authenticated account. Run `pnpm test:workspace` to check integration.
+Invite the first administrator through the portal. Manage local roles at `/manage`. Inbox staff have no editorial access. Members can read internal resources. Editors can publish directly in the portal and submit drafts in the workspace. Publishers review drafts and archivists maintain private records. Administrators can pause publication in `/work/accounts`. The two editors keep separate records. The portal lists approved public work through `/api/v1/public-index`. Configure GitHub OAuth before switching to combined HTTPS mode. Run `pnpm test:workspace` to check integration.
 
-从门户邀请首位管理员，在 `/manage` 分配角色。收件员只处理来信，队员可读内部资料，编辑可直接更新门户或在工作区送审，审核发布员负责审核，档案员负责内部档案。管理员可在 `/work/accounts` 暂停发布。两套编辑器分别保存记录，门户通过 `/api/v1/public-index` 展示工作区已公开的内容。第三方登录可选，配置回调后从刚登录的账号绑定身份。运行 `pnpm test:workspace` 检查联动。
+从门户邀请首位管理员，在 `/manage` 分配角色。收件员只处理来信，队员可读内部资料，编辑可直接更新门户或在工作区送审，审核发布员负责审核，档案员负责内部档案。管理员可在 `/work/accounts` 暂停发布。两套编辑器分别保存记录，门户通过 `/api/v1/public-index` 展示工作区已公开的内容。API 配置 `GITHUB_CLIENT_ID` 与 `GITHUB_CLIENT_SECRET`，回调为 `/api/v1/auth/github/callback`。旧站升级前确认管理员已绑定 GitHub。上线后旧密码登录和旧门户会话均不可用。运行 `pnpm test:workspace` 检查联动。
 
 
 ## Editorial API and client / 编辑系统与接口

@@ -12,6 +12,7 @@ const root = resolve(env.PORTAL_WEB ?? 'apps/web/dist/landing');
 const data = resolve(env.PORTAL_DATA ?? '.data/portal');
 const port = Number(env.PORTAL_PORT ?? 15174);
 const certDir = env.PORTAL_CERTS;
+const githubOnly = env.PORTAL_WORKSPACE === 'true' && (!!certDir || env.PORTAL_GITHUB_ONLY === 'true');
 const origins = env.PORTAL_ORIGINS?.split(',') ?? ['http://127.0.0.1:' + port];
 if (certDir && !origins.every((o) => o.startsWith('https://'))) throw Error('HTTPS origins required');
 mkdirSync(join(data, 'files'), { recursive: true, mode: 0o700 });
@@ -146,14 +147,30 @@ async function request(req, res) {
         .split(/;\s*/)
         .find((p) => p.startsWith(cookieName + '='))
         ?.slice(cookieName.length + 1) ?? '';
+    async function currentUser() {
+      if (!githubOnly) return store.who(session);
+      if (!req.headers.cookie) return;
+      const response = await fetch(
+        'http://127.0.0.1:' + Number(env.WORKSPACE_PORT || 18347) + '/api/v1/auth/me',
+        { headers: { cookie: req.headers.cookie }, signal: AbortSignal.timeout(4000), redirect: 'error' },
+      );
+      if (response.status === 401) return;
+      check(response.ok, '无法核验登录状态', 503);
+      const me = await response.json();
+      return me.github && me.portal ? store.linked(me.portal) : undefined;
+    }
     if (req.method === 'GET' || req.method === 'HEAD') {
-      if (path === '/portal/session') return json({ user: store.who(session) ?? null });
+      if (path === '/portal/session') return json({ user: (await currentUser()) ?? null });
       if (path === '/portal/site')
-        return json({ ...store.portal(), workspace: env.PORTAL_WORKSPACE === 'true' });
+        return json({ ...store.portal(), githubOnly, workspace: env.PORTAL_WORKSPACE === 'true' });
       if (path === '/portal/desk')
-        return json({ ...store.desk(store.who(session)), workspace: env.PORTAL_WORKSPACE === 'true' });
+        return json({
+          ...store.desk(await currentUser()),
+          githubOnly,
+          workspace: env.PORTAL_WORKSPACE === 'true',
+        });
       if (/^\/files\/[a-f0-9]{64}\.[a-z0-9]+$/.test(path)) {
-        const user = store.who(session);
+        const user = await currentUser();
         check(
           ['editor', 'admin'].includes(user?.role) ||
             store.published().some((e) => [e.image, e.url].includes(path)),
@@ -185,7 +202,7 @@ async function request(req, res) {
         ? String(req.headers['x-forwarded-for']).split(',').at(-1).trim()
         : peer;
     if (path === '/portal/upload') {
-      store.access(store.who(session), 'editor');
+      store.access(await currentUser(), 'editor');
       const ext = url.searchParams.get('ext');
       check(
         /^(png|jpe?g|webp|mp4|webm|pdf|txt|md|pptx?|docx?|xlsx?|zip|step|stp|stl|obj|3mf|dxf|java)$/.test(
@@ -213,6 +230,7 @@ async function request(req, res) {
       return json(store.inspect(b.invite));
     }
     if (path === '/portal/login') {
+      check(!githubOnly, '请使用 GitHub 登录或注册', 403);
       rate('auth:' + ip, 16);
       rate('auth', 300);
       const value = await store.login(b);
@@ -237,7 +255,7 @@ async function request(req, res) {
         (path === '/portal/review' && b.shared))
     ) {
       store.access(
-        store.who(session),
+        await currentUser(),
         path === '/portal/save' ? 'editor' : path === '/portal/review' ? 'inbox' : 'admin',
       );
       const state = await fetch(
@@ -251,7 +269,7 @@ async function request(req, res) {
       check(typeof state?.frozen === 'boolean', '暂时无法核对发布状态，请稍后重试', 503);
       check(!state.frozen, '管理员已暂停发布，仍可撤下内容', 409);
     }
-    return json(store.change(store.who(session), path.slice(8), b));
+    return json(store.change(await currentUser(), path.slice(8), b));
   } catch (e) {
     if (res.headersSent) return res.destroy();
     res.statusCode = e.status ?? 500;

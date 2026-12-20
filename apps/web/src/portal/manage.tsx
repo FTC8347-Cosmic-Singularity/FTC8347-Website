@@ -505,7 +505,10 @@ function Accounts({ desk, save, busy }: Panel & { busy: boolean }) {
           生成一次性邀请
         </button>
       </div>
-      <p>对方用用户名和密码注册。链接 24 小时内仅可使用一次，请在离开本页或生成下一条前复制并私发。</p>
+      <p>
+        {desk.githubOnly ? '对方用 GitHub 接受邀请。' : '对方用用户名和密码注册。'}链接 24
+        小时内仅可使用一次，请在离开本页或生成下一条前复制并私发。
+      </p>
       {[...desk.invites]
         .sort((a, b) => Number(b.digest === issued?.digest) - Number(a.digest === issued?.digest))
         .map((i) => (
@@ -574,7 +577,7 @@ function Accounts({ desk, save, busy }: Panel & { busy: boolean }) {
     </div>
   );
 }
-export default function Manage() {
+export default function Manage({ github = false }: { github?: boolean }) {
   const [desk, set] = useState<Desk>(),
     [failure, warn] = useState(''),
     [busy, load] = useState(false),
@@ -584,6 +587,10 @@ export default function Manage() {
     [tab, select] = useState(''),
     [filter, find] = useState('');
   useEffect(() => {
+    if (github)
+      void request<Desk>('desk')
+        .then(set)
+        .catch((e) => warn(reason(e)));
     function openInvitation() {
       if (readInvite() !== null) location.reload();
     }
@@ -612,12 +619,14 @@ export default function Manage() {
     notify('');
     let accepted: Result | undefined;
     try {
-      accepted = await request<Result>(action, b);
+      if (github && action === 'logout') {
+        await (await import('../api')).api('/auth/logout', {});
+      } else accepted = await request<Result>(action, b);
       if (action === 'logout') {
         location.replace('/');
         return;
       }
-      after?.(accepted);
+      if (accepted) after?.(accepted);
       set(await request<Desk>('desk'));
       notify(action === 'invite' ? '邀请已生成' : action === 'cancel' ? '邀请已撤销' : '已保存');
     } catch (e) {
@@ -727,6 +736,8 @@ export default function Manage() {
             <Accounts desk={desk} save={save} busy={busy} />
           )}
         </>
+      ) : github ? (
+        <p role="status">{failure || '正在读取管理权限…'}</p>
       ) : (
         <SignIn onLogin={set} />
       )}

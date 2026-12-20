@@ -1,7 +1,9 @@
+import type { GithubProfile } from './providers.js';
 import { randomPKCECodeVerifier } from 'openid-client';
 import { z } from 'zod';
 import {
   audit,
+  githubOnly,
   authDoc,
   digest,
   found,
@@ -16,6 +18,7 @@ import {
 import { recordDenial } from '../core/revocation.js';
 import {
   access,
+  actorFor,
   addAccount,
   addIdentity,
   authenticated,
@@ -65,11 +68,39 @@ async function complete(
   issuer: string,
   subject: string,
   session?: string,
+  profile?: GithubProfile,
 ): Promise<Completion> {
-  const identity = await tx.one<{ id: string; user_id: string; state: string; term_end: Date | null }>(
-    `SELECT i.id,i.user_id,u.state,u.term_end FROM identities i JOIN users u ON u.id=i.user_id WHERE issuer=$1 AND subject=$2`,
+  let identity = await tx.one<{
+    id: string;
+    user_id: string;
+    state: string;
+    term_end: Date | null;
+    roles: Role[];
+  }>(
+    `SELECT i.id,i.user_id,u.state,u.term_end,u.roles FROM identities i JOIN users u ON u.id=i.user_id WHERE issuer=$1 AND subject=$2`,
     [issuer, subject],
   );
+  const visitor =
+    githubOnly(ctx) &&
+    identity?.state === 'active' &&
+    identity.roles.length === 0 &&
+    !(await tx.one("SELECT 1 FROM identities WHERE user_id=$1 AND issuer='urn:ftc:portal'", [
+      identity.user_id,
+    ]));
+  if (!identity && githubOnly(ctx) && !flow.invitation_digest && !flow.bind_session) {
+    const user_id = await addAccount(
+      tx,
+      profile ? '@' + profile.login : 'GitHub ' + subject,
+      [],
+      null,
+      issuer,
+      subject,
+      true,
+    );
+    const row = await tx.required<{ id: string }>('SELECT id FROM identities WHERE user_id=$1', [user_id]);
+    identity = { id: row.id, user_id, state: 'active', roles: [], term_end: null };
+    await audit(tx, ctx, user_id, 'account.register', user_id);
+  }
   if (flow.bind_session) {
     requireThat(
       session && flow.bind_session === digest(session),
@@ -85,7 +116,29 @@ async function complete(
     return { status: 'linked' };
   }
   if (flow.invitation_digest) {
-    requireThat(!identity, 409, 'IDENTITY_IN_USE', '此身份已绑定，请使用原账号登录');
+    requireThat(!identity || visitor, 409, 'IDENTITY_IN_USE', '此身份已绑定，请使用原账号登录');
+    if (ctx.claimWebsite && profile) {
+      const site = ctx.claimWebsite(flow.invitation_digest, subject, profile.login);
+      if (site) {
+        const id =
+          identity?.user_id ??
+          (await addAccount(tx, '@' + profile.login, site.roles, null, issuer, subject, true));
+        if (identity) {
+          await tx.query('UPDATE users SET roles=$1,version=version+1 WHERE id=$2', [
+            JSON.stringify(site.roles),
+            id,
+          ]);
+          await tx.query('DELETE FROM sessions WHERE user_id=$1', [id]);
+        }
+        await addIdentity(tx, id, 'urn:ftc:portal', site.name);
+        await audit(tx, ctx, id, 'portal.join', id);
+        const gh = await tx.required<{ id: string }>(
+          'SELECT id FROM identities WHERE user_id=$1 AND issuer=$2',
+          [id, issuer],
+        );
+        return { status: 'signed_in', cookie: await createSession(tx, ctx, id, gh.id) };
+      }
+    }
     const invite = await tx.one<Invitation>(
       `SELECT i.* FROM invitations i JOIN users u ON u.id=i.issuer_id
       WHERE i.digest=$1 AND NOT i.revoked AND i.claimed_at IS NULL AND i.expires_at>$2
@@ -95,6 +148,7 @@ async function complete(
     );
     requireThat(invite, 410, 'INVITATION_INVALID', '邀请已过期、撤回或使用');
     if (invite.recovery_user) {
+      requireThat(!identity, 409, 'IDENTITY_IN_USE', '此身份已有账号');
       await tx.query(
         'UPDATE invitations SET claimed_at=$1,recovery_issuer=$2,recovery_subject=$3 WHERE id=$4',
         [ctx.now(), issuer, subject, invite.id],
@@ -102,7 +156,16 @@ async function complete(
       await audit(tx, ctx, null, 'account.recovery_requested', invite.id);
       return { status: 'recovery_pending' };
     }
-    const id = await addAccount(tx, invite.label, invite.roles, invite.term_end, issuer, subject);
+    const id =
+      identity?.user_id ??
+      (await addAccount(tx, invite.label, invite.roles, invite.term_end, issuer, subject));
+    if (identity) {
+      await tx.query(
+        "UPDATE users SET label=$1,roles=$2,term_end=$3,state='pending',version=version+1 WHERE id=$4",
+        [invite.label, JSON.stringify(invite.roles), invite.term_end, id],
+      );
+      await tx.query('DELETE FROM sessions WHERE user_id=$1', [id]);
+    }
     await tx.query('UPDATE invitations SET claimed_at=$1,claimed_by=$2 WHERE id=$3', [
       ctx.now(),
       id,
@@ -175,6 +238,7 @@ export function authRoutes(api: Api, ctx: Context) {
     async (req, reply) => {
       const provider = found(ctx.providers.get(req.params.provider), '登录方式不可用');
       const { bind, invitation } = req.body;
+      requireThat(!bind || !githubOnly(ctx), 403, 'GITHUB_ONLY', '请使用当前 GitHub 账号登录');
       requireThat(
         bind || !req.cookies[sessionName]?.startsWith('portal:'),
         409,
@@ -249,13 +313,35 @@ export function authRoutes(api: Api, ctx: Context) {
         const redirect = origin + `/api/v1/auth/${provider.id}/callback`;
         const callback = new URL(redirect);
         callback.search = new URL(req.url, ctx.config.apiOrigin).search;
-        const subject = await provider.subject({ ...flow, state, redirect }, callback).catch(() => {
-          throw new Problem(401, 'PROVIDER_FAILED', '未能核验身份，请重新登录');
+        let profile: GithubProfile | undefined;
+        const subject = await provider
+          .subject({ ...flow, state, redirect }, callback, (data) => {
+            profile = data;
+          })
+          .catch(() => {
+            throw new Problem(401, 'PROVIDER_FAILED', '未能核验身份，请重新登录');
+          });
+        const result = await ctx.db.write(async (tx) => {
+          const done = await complete(
+            tx,
+            ctx,
+            flow,
+            provider.issuer,
+            subject,
+            req.cookies[sessionName],
+            profile,
+          );
+          if (profile && provider.id === 'github')
+            await tx.query('UPDATE identities SET github_profile=$1 WHERE issuer=$2 AND subject=$3', [
+              JSON.stringify(profile),
+              provider.issuer,
+              subject,
+            ]);
+          return done;
         });
-        const result = await ctx.db.write((tx) =>
-          complete(tx, ctx, flow, provider.issuer, subject, req.cookies[sessionName]),
-        );
         if (result.status === 'signed_in') setSession(reply, ctx, result.cookie);
+        if (githubOnly(ctx) && result.status === 'signed_in')
+          return reply.redirect(origin + '/manage?account', 303);
         if (destination) return reply.redirect(destination + '/auth/complete?status=' + result.status, 303);
         return { status: result.status };
       } catch (err) {
@@ -268,16 +354,36 @@ export function authRoutes(api: Api, ctx: Context) {
     '/auth/me',
     { schema: { ...auth, summary: '当前账号、任期、角色和绑定方式', security: authDoc } },
     (req) =>
-      access(ctx, req, ['member'], async (tx, a) => ({
-        id: a.id,
-        label: a.label,
-        roles: a.roles,
-        termEnd: a.term_end,
-        identities: await tx.query(
-          'SELECT id,issuer,created_at FROM identities WHERE user_id=$1 ORDER BY created_at',
+      ctx.db.read(async (tx) => {
+        const a = await actorFor(tx, ctx, req.cookies[sessionName], true);
+        requireThat(a, 401, 'LOGIN_REQUIRED', '请先登录');
+        const gh = await tx.one<{ subject: string; github_profile: GithubProfile | null }>(
+          "SELECT subject,github_profile FROM identities WHERE id=$1 AND issuer='https://github.com'",
+          [a.identity_id],
+        );
+        const portal = await tx.one<{ subject: string }>(
+          "SELECT subject FROM identities WHERE user_id=$1 AND issuer='urn:ftc:portal'",
           [a.id],
-        ),
-      })),
+        );
+        return {
+          github: gh
+            ? {
+                id: gh.subject,
+                login: gh.github_profile?.login ?? null,
+                name: gh.github_profile?.name ?? null,
+              }
+            : null,
+          portal: portal?.subject ?? null,
+          id: a.id,
+          label: a.label,
+          roles: a.roles,
+          termEnd: a.term_end,
+          identities: await tx.query(
+            'SELECT id,issuer,created_at FROM identities WHERE user_id=$1 ORDER BY created_at',
+            [a.id],
+          ),
+        };
+      }),
   );
   api.delete(
     '/auth/identities/:id',

@@ -3,6 +3,7 @@ import type { FastifyReply, FastifyRequest } from 'fastify';
 import type { Tx } from '../core/db.js';
 import {
   audit,
+  githubOnly,
   digest,
   permit,
   requireThat,
@@ -102,13 +103,15 @@ export async function createSession(tx: Tx, ctx: Context, userId: string, identi
 export function setSession(reply: FastifyReply, ctx: Context, value: string) {
   reply.setCookie(sessionName, value, { ...cookieOpts(ctx), maxAge: 12 * 3600 });
 }
-export async function actorFor(tx: Tx, ctx: Context, cookie?: string) {
+export async function actorFor(tx: Tx, ctx: Context, cookie?: string, includeVisitors = false) {
   if (!cookie) return;
   return tx.one<Actor>(
     `SELECT u.id,u.label,u.roles,u.term_end,s.identity_id,s.created_at AS authenticated_at
     FROM sessions s JOIN users u ON u.id=s.user_id WHERE s.digest=$1 AND s.expires_at>$2 AND u.state='active'
-    AND (u.term_end IS NULL OR u.term_end>$2)`,
-    [digest(cookie), ctx.now()],
+    AND (u.term_end IS NULL OR u.term_end>$2)
+AND ($3 OR jsonb_array_length(u.roles)>0)
+AND (NOT $4 OR EXISTS(SELECT 1 FROM identities i WHERE i.id=s.identity_id AND i.issuer='https://github.com' AND i.user_id=u.id))`,
+    [digest(cookie), ctx.now(), includeVisitors, githubOnly(ctx)],
   );
 }
 export async function authenticated(tx: Tx, ctx: Context, cookie?: string) {

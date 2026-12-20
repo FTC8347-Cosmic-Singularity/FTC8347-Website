@@ -174,13 +174,18 @@ const common: Record<string, Schema> = {
     { error: obj({ code: str, message: str, requestId: str, fields: {} }, ['code', 'message', 'requestId']) },
     ['error'],
   ),
-  Session: obj({ id: uuid, label: str, roles, termEnd: stamp, identities: list(identity) }, [
-    'id',
-    'label',
-    'roles',
-    'termEnd',
-    'identities',
-  ]),
+  Session: obj(
+    {
+      github: nullable(obj({ id: str, login: nullable(str), name: nullable(str) })),
+      portal: nullable(str),
+      id: uuid,
+      label: str,
+      roles,
+      termEnd: stamp,
+      identities: list(identity),
+    },
+    ['id', 'label', 'roles', 'termEnd', 'identities'],
+  ),
   Account: obj(account, ['id', 'label', 'roles', 'state', 'version']),
   Asset: obj(
     {

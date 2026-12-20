@@ -145,6 +145,7 @@ export function Modal({ title, close, children }: { title: string; close: () => 
     </dialog>
   );
 }
+import { Badge, Identity } from './identity';
 export function AccountPanel({ user, site }: { user?: Account; site: Site }) {
   const { value, error } = useApi<LoginMethods>('/auth/providers');
   const [msg, set] = useState(''),
@@ -187,12 +188,26 @@ export function AccountPanel({ user, site }: { user?: Account; site: Site }) {
     <>
       {workspace && !user && (
         <a className="btn ink" href="/manage">
-          登录网站管理 <ArrowRight />
+          登录或注册访客账号 <ArrowRight />
         </a>
       )}
       {user && (
         <>
-          <strong>{user.label}</strong>
+          {user.github ? (
+            <>
+              <Identity user={user} />
+              <a className="btn ink" href="/manage?account">
+                账号详情 <ArrowRight />
+              </a>
+              {user.portal && (
+                <a className="btn ink" href="/manage">
+                  网站管理 <ArrowRight />
+                </a>
+              )}
+            </>
+          ) : (
+            <strong>{user.label}</strong>
+          )}
           {user.roles.some((x) => ['publisher', 'editor'].includes(x)) && (
             <a className="btn ink" href={web('/studio')}>
               内容工作台 <ArrowRight />
@@ -206,7 +221,7 @@ export function AccountPanel({ user, site }: { user?: Account; site: Site }) {
           <a className="btn ink" href={web('/accounts')}>
             {user.roles.includes('admin') ? '账号管理' : '我的身份'} <ArrowRight />
           </a>
-          {site.features.resources && (
+          {user.roles.length > 0 && site.features.resources && (
             <a className="btn outline" href={web('/resources?team=1')}>
               队内资料
             </a>
@@ -272,7 +287,8 @@ export function AccountPanel({ user, site }: { user?: Account; site: Site }) {
               </div>
             </details>
           )}
-          {!toWebsite &&
+          {!user?.github &&
+            !toWebsite &&
             value.providers.map((p) => (
               <button
                 key={p.id}
@@ -359,8 +375,14 @@ export function Header({ site, user, home }: { site: Site; user?: Account; home:
               aria-label={user ? '我的账号' : '队员登录'}
               onClick={() => open(user ? '我的账号' : '队员登录')}
             >
-              <UserRound size={19} />
-              <span>{user ? '我的账号' : '队员登录'}</span>
+              {user?.github ? (
+                <Badge user={user} />
+              ) : (
+                <>
+                  <UserRound size={19} />
+                  <span>{user ? '我的账号' : '登录 / 注册'}</span>
+                </>
+              )}
             </button>
             <button className="icon hamburger" aria-label="导航" onClick={() => open('导航')}>
               <MenuIcon />

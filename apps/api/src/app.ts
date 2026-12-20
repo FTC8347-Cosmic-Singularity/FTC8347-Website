@@ -8,7 +8,7 @@ import rateLimit from '@fastify/rate-limit';
 import swagger from '@fastify/swagger';
 import { jsonSchemaTransform, serializerCompiler, validatorCompiler } from 'fastify-type-provider-zod';
 import { z } from 'zod';
-import { apiPrefix, Problem, requireThat, typed, type Context } from './core/shared.js';
+import { apiPrefix, githubOnly, Problem, requireThat, typed, type Context } from './core/shared.js';
 import type { Settings } from './core/config.js';
 import { Database } from './core/db.js';
 import { enhanceContract } from './core/openapi.js';
@@ -44,6 +44,11 @@ export async function buildApp(
       now: overrides.now ?? (() => new Date()),
       providers: overrides.providers ?? providers(config),
     };
+    if (githubOnly(ctx)) {
+      const github = ctx.providers.get('github');
+      if (github?.issuer !== 'https://github.com') throw Error('官网需要 GitHub OAuth');
+      ctx.providers = new Map([['github', github]]);
+    }
     await initializeAccounts(ctx);
     app.setValidatorCompiler(validatorCompiler);
     app.setSerializerCompiler(serializerCompiler);

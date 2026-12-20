@@ -105,7 +105,8 @@ export async function settings(demo = false): Promise<Settings> {
     throw new Error('OIDC 名称与签发者必须唯一');
   if (
     prod &&
-    ((!portalDatabase && (!github || !oidc.length)) ||
+    (!github ||
+      (!portalDatabase && !oidc.length) ||
       !/^postgres(ql)?:\/\//.test(env.DATABASE_URL || '') ||
       !env.REVOCATION_LOG)
   )

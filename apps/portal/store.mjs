@@ -272,7 +272,7 @@ export function openStore(path, seeds = [], bootstrap = '') {
     const digest = hash(value);
     const row = get('SELECT role,expiry,used FROM invites WHERE digest=?', digest);
     check(row, '邀请码有误或已撤销，请核对网站邀请或联系管理员。', 403);
-    check(!row.used, '此邀请已使用，请用注册时的用户名和密码登录。', 409);
+    check(!row.used, '此邀请已使用，请直接登录。', 409);
     check(row.expiry > Date.now(), '邀请已到期，请联系管理员重新邀请。', 410);
     return { digest, role: row.role, expiry: row.expiry };
   }
@@ -452,6 +452,7 @@ export function openStore(path, seeds = [], bootstrap = '') {
   }
   return {
     who,
+    linked: (name) => get("SELECT name,role FROM users WHERE name=? AND role!='disabled'", name),
     inspect(code) {
       const { role, expiry } = inviteState(code);
       return { role, expiry };

@@ -12,8 +12,15 @@ export interface Context {
   db: Database;
   config: Settings;
   now: () => Date;
+  claimWebsite?: (
+    digest: string,
+    subject: string,
+    login: string,
+  ) => { name: string; roles: Role[] } | undefined;
   providers: Map<string, Provider>;
 }
+export const githubOnly = (ctx: Context) =>
+  !!ctx.config.portalDatabase && !!ctx.config.github;
 export const uuid = z.uuid();
 export const idParam = z.strictObject({ id: uuid });
 export const iso = z.iso.datetime({ offset: true });

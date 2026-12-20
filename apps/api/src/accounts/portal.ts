@@ -2,11 +2,11 @@ import { DatabaseSync } from 'node:sqlite';
 import { existsSync } from 'node:fs';
 import type { FastifyInstance } from 'fastify';
 import { addAccount, sessionName } from './session.js';
-import { digest, audit, type Context, type Role } from '../core/shared.js';
+import { digest, audit, githubOnly, requireThat, type Context, type Role } from '../core/shared.js';
 import { recordDenial } from '../core/revocation.js';
 
 const issuer = 'urn:ftc:portal';
-const mapping: Record<string, Role[]> = {
+const baseMapping: Record<string, Role[]> = {
   admin: ['admin', 'publisher', 'archivist'],
   editor: ['editor'],
   archivist: ['archivist'],
@@ -21,6 +21,41 @@ export function attachPortal(app: FastifyInstance, ctx: Context, path: string) {
   const db = new DatabaseSync(path);
   db.exec('PRAGMA busy_timeout=3000');
   app.addHook('onClose', async () => db.close());
+  const mapping = { ...baseMapping };
+  if (githubOnly(ctx)) {
+    mapping.inbox = [];
+
+    ctx.claimWebsite = (hash, subject, login) => {
+      db.exec('BEGIN IMMEDIATE');
+      try {
+        const invite = db.prepare('SELECT role,expiry,used FROM invites WHERE digest=?').get(hash);
+        if (!invite) return;
+
+        requireThat(
+          Number(invite.expiry) > ctx.now().getTime() && !invite.used,
+          410,
+          'INVITATION_INVALID',
+          '邀请已到期或已使用',
+        );
+        const name = '@' + login + '#' + subject;
+        requireThat(
+          !db.prepare('SELECT 1 FROM users WHERE name=?').get(name),
+          409,
+          'IDENTITY_IN_USE',
+          '已有网站账号',
+        );
+        db.prepare('INSERT INTO users(name,role) VALUES(?,?)').run(name, String(invite.role));
+
+        db.prepare('UPDATE invites SET used=1 WHERE digest=?').run(hash);
+        const role = String(db.prepare('SELECT role FROM users WHERE name=?').get(name)?.role);
+        requireThat(Object.hasOwn(mapping, role), 403, 'ACCOUNT_DISABLED', '网站账号已停用');
+        db.exec('COMMIT');
+        return { name, roles: mapping[role]! };
+      } finally {
+        if (db.isTransaction) db.exec('ROLLBACK');
+      }
+    };
+  }
   const read = db.prepare(
     'SELECT u.name,u.role,s.expiry FROM users u JOIN sessions s ON s.name=u.name WHERE s.digest=? AND s.expiry>?',
   );
@@ -92,7 +127,7 @@ export function attachPortal(app: FastifyInstance, ctx: Context, path: string) {
   };
   app.addHook('onRequest', async (req, reply) => {
     if (!req.url.startsWith('/api/v1/')) return;
-    const local = req.cookies[cookie];
+    const local = githubOnly(ctx) ? undefined : req.cookies[cookie];
     // Synthetic cookies exist only on this request. Never accept them from a client.
     if (req.cookies[sessionName]?.startsWith('portal:')) delete req.cookies[sessionName];
     const login = local ? (read.get(digest(local), ctx.now().getTime()) as Login | undefined) : undefined;

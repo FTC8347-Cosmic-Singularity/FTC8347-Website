@@ -8,12 +8,13 @@ export interface Flow {
   nonce: string;
   verifier: string;
 }
+export type GithubProfile = { login: string; name: string | null };
 export interface Provider {
   id: string;
   issuer: string;
   label: string;
   authorize(flow: Flow): Promise<string>;
-  subject(flow: Flow, url: URL): Promise<string>;
+  subject(flow: Flow, url: URL, profile?: (p: GithubProfile) => void): Promise<string>;
 }
 async function authorizationParams(flow: Flow) {
   return {
@@ -34,7 +35,7 @@ export function githubProvider(keys: NonNullable<Settings['github']>, send: type
       const params = new URLSearchParams({ client_id: keys.clientId, ...(await authorizationParams(flow)) });
       return `https://github.com/login/oauth/authorize?${params}`;
     },
-    async subject(flow, url) {
+    async subject(flow, url, profile) {
       const body = new URLSearchParams({
         client_id: keys.clientId,
         client_secret: keys.clientSecret,
@@ -61,7 +62,11 @@ export function githubProvider(keys: NonNullable<Settings['github']>, send: type
         },
       });
       if (!user.ok) throw new Error('无法确认 GitHub 身份');
-      return String(z.object({ id: z.number().int().positive() }).parse(await user.json()).id);
+      const d = z
+        .object({ id: z.number().int().positive(), login: z.string().optional(), name: z.string().nullish() })
+        .parse(await user.json());
+      if (d.login) profile?.({ login: d.login, name: d.name?.trim().slice(0, 150) || null });
+      return String(d.id);
     },
   };
 }

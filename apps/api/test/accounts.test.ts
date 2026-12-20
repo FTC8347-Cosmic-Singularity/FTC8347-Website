@@ -225,13 +225,25 @@ describe('第三方适配器的离线协议校验', () => {
         return Response.json({ access_token: 'only-a-fixture' });
       }
       assert.equal(String(input), 'https://api.github.com/user');
-      return Response.json({ id: 8347, login: 'can-change' });
+      return Response.json({
+        id: 8347,
+        login: 'can-change',
+        name: '  测试姓名 ',
+        email: 'private@example.org',
+      });
     };
     const gh = githubProvider({ clientId: 'fixture', clientSecret: 'fixture' }, mock);
     const url = new URL(await gh.authorize(flow));
     assert.equal(url.searchParams.has('scope'), false);
     assert.equal(url.searchParams.get('code_challenge_method'), 'S256');
-    assert.equal(await gh.subject(flow, responseUrl), '8347');
+    let profile;
+    assert.equal(
+      await gh.subject(flow, responseUrl, (p) => {
+        profile = p;
+      }),
+      '8347',
+    );
+    assert.deepEqual(profile, { login: 'can-change', name: '测试姓名' });
   });
   it('OIDC 运行真实发现、PKCE、签名和身份声明验证（本地合成提供商）', async () => {
     const { publicKey, privateKey } = generateKeyPairSync('rsa', { modulusLength: 2048 });
