@@ -443,49 +443,33 @@
     "kind": "resource",
     "section": "electrical",
     "category": "技术教程",
-    "title": "8347 使用说明与学习路线 · 飞书原版",
+    "title": "8347 使用说明与学习路线",
     "summary": "从 Java 环境、FTC SDK 和硬件映射学到视觉、调试与 8347 核心代码导读。",
-    "tags": ["飞书", "FTC 技术常识", "入门", "Java"],
-    "url": "https://scnbcycy2sdm.feishu.cn/wiki/IKbMw6EJHiton1kP40ncuwdKnTb",
-    "restrictedLink": true,
+    "tags": ["FTC 技术常识", "入门", "Java"],
     "related": "programming-starter",
-    "body": "从学习路线开始，按目录进入各章节。初次配置工具和代码环境时，可先读程序组入门手册的前两节。"
+    "body": "## 第一次学习，从这里开始\n\n先阅读《程序组入门手册》的前两节，配置开发环境并下载示例代码。\n\n1. 先看 01 Java 基础：目标不是背语法，而是看懂变量、方法、if、while、类和对象。\n\n2. 再看 02 FTC 程序结构：能说清 INIT、START、主循环、STOP 分别发生什么。\n\n3. 接着看 03 硬件控制：会安全地写单电机、单舵机测试。\n\n4. 然后直接读 09 核心代码导读：第一份真实代码就是 `Blue_Solo_Innovate.java`。\n\n5. 遇到结构问题查 04，遇到定位问题查 05，遇到调参问题查 06。\n\n6. 准备写自动时看 07，准备提交或比赛前看 08。\n\n\n## 章节索引\n\n### 01 Java 基础\n\npackage、import、class、对象、变量、数据类型、访问修饰符、构造方法、方法、继承、分支与循环。\n\n### 02 FTC 程序结构\n\nOpMode、LinearOpMode、注解、runOpMode、hardwareMap、初始化、主循环、gamepad、Telemetry、计时器。\n\n### 03 硬件控制\n\nDcMotor、DcMotorEx、编码器、速度控制、Servo、CRServo、数字通道、IMU、距离传感器与配置名称。\n\n### 04 机构与程序架构\n\nSubsystem、Intake、Shooter、Transfer、update、状态机、Toggle、队列、依赖与单一职责。\n\n### 05 底盘、坐标与定位\n\n麦轮、功率归一化、Robot/Field Centric、坐标系、Pose2D、Heading、Odometry、Pinpoint、自动瞄准。\n\n### 06 控制算法\n\n目标、误差、P/PID/PIDF、前馈、积分饱和、容差、稳定时间、Trim、Deadband 和输出限幅。\n\n### 07 自动路径与视觉\n\nPedro Pathing、Path、BezierCurve、Follower、起始位姿、完成判断、超时、Limelight、AprilTag、视觉有效性。\n\n### 08 调试、构建与协作\n\nAndroid Studio、Gradle、Build、Deploy、RC/DS、Logcat、异常定位、硬件单测、Git、冲突、回滚和比赛检查。\n\n### 09 8347 核心代码导读\n\n用真实代码串起全部知识：`Blue_Solo_Innovate`、`SuperDrivetrain`、`SuperShooter`、`Intake`、`Transfer`。\n\n\n## 每个词条怎么读\n\n词条：你在代码里实际会看到的名字。\n\n解释（定义）：先用一句话判断它是什么和解决什么问题。\n\n代码示例＋注释：例子依旧尽量短了，注释只说明关键数据流和容易踩坑的地方。\n\n\n## 新手的正确学习循环\n\n1. 在真实代码里遇到一个看不懂的词。\n\n2. 来手册查词条，只读定义和第一段代码。\n\n3. 回到项目，用搜索找到这个词在 8347 代码中的所有位置。\n\n4. 用自己的话说出：输入是什么、输出是什么、什么时候执行。\n\n5. 写一个只验证这一件事的最小测试。\n\n6. 把测试结果和结论补到对应词条下面。\n\n\n## 达到什么程度算能独立承担任务\n\n- 能从需求拆出输入、状态、输出和失败条件。\n\n- 能新增一个小功能而不把全部逻辑塞进 OpMode。\n\n- 能写硬件最小测试并用 Telemetry/Logcat 定位问题。\n\n- 能解释坐标系、单位和角度方向，不靠“试到能跑”。\n\n- 能给自动动作加停止条件和超时。\n\n- 能看懂 Git diff，写清楚 commit，并处理简单冲突。\n\n- 比赛前能完成固定检查、版本冻结和回滚准备。"
   },
   {
     "id": "feishu-programming-handbook",
     "kind": "resource",
     "section": "electrical",
     "category": "技术教程",
-    "title": "程序组入门手册 · 飞书原版",
+    "title": "程序组入门手册",
     "summary": "队伍编写的程序组环境配置与入门指南。",
-    "tags": ["飞书", "FTC 技术常识", "入门", "Java"],
-    "url": "https://scnbcycy2sdm.feishu.cn/wiki/XB0SwzGHJiF8UTkSCPbcbxvEnGd",
-    "restrictedLink": true,
-    "related": "feishu-programming-route"
+    "tags": ["FTC 技术常识", "入门", "Java"],
+    "related": "feishu-programming-route",
+    "body": "## 环境配置\n\n开发环境配置：https://www.bilibili.com/opus/889009327777513488\n\n## 这本手册怎么用\n\n这是给刚加入 8347 程序组的入看的学习手册。读完一节，就在代码里找到对应位置。不要靠背术语判断自己学会了没有（当然如果你能把程序全背下来的话当我没说）；能解释输入从哪里来、输出到哪里去、函数的主要应用场景，你就过关。\n\n先看懂程序从哪里开始、为什么一直循环、按 Stop 后怎样结束，后面的底盘、机构和自动才有地方安放。\n\n代码请自行前往gh下载：https://github.com/FTC8347-Cosmic-Singularity/8347_25-26_annotated\n\n## 先看哪些代码\n\n1. BasicOpMode_Linear.java：看程序的骨架，不急着研究驾驶数学。位置：FtcRobotController/src/main/java/org/firstinspires/ftc/robotcontroller/external/samples/BasicOpMode_Linear.java。\n\n2. Intake.java：看一个机构怎样把“吸、吐、停”包装成方法。位置：TeamCode/src/main/java/teamcode/subsystem/Intake.java。\n\n3. Blue_Solo_Innovate.java：看手柄、硬件、底盘与机构怎样在 TeleOp 中接起来。位置：TeamCode/src/main/java/teamcode/teleop/Blue_Solo_Innovate.java。\n\n4. SuperDrivetrain.java：等前三份能讲明白，再看麦轮和场地坐标。位置：TeamCode/src/main/java/teamcode/subsystem/SuperDrivetrain.java。\n\n这四份代码的顺序是刻意安排的：先看程序怎么跑，再看一个小零件，最后看整车。不要从最大的 Auto 文件开始逐行硬啃。\n\n## 第一章｜FTC 程序是怎样跑起来的\n\n### 1.1 找到主干\n\n打开 BasicOpMode_Linear.java，暂时跳过开头的版权说明。沿着下面这条线读：\n\n```Java\n@TeleOp → class ... extends LinearOpMode → runOpMode() → hardwareMap.get(...) → waitForStart() → while (opModeIsActive()) → gamepad1 → setPower(...) → telemetry.update()\n```\n\n@TeleOp 让程序出现在 Driver Station 的 TeleOp 列表；示例上还有 @Disabled，所以它默认不会出现在列表里。runOpMode() 是这份程序的入口。hardwareMap.get 按机器人配置中的名字取硬件；名字不一致，初始化就会报错。waitForStart() 把初始化与比赛开始分开。开始后，while (opModeIsActive()) 一遍遍读取手柄、计算输出并写到电机。telemetry.update() 才会把本轮要显示的信息送到 Driver Station。\n\n用一句自己的话讲清楚：取硬件 → 等开始 → 读输入 → 算输出 → 写硬件 → 显示状态 → 下一轮。这就是后面所有 TeleOp 的骨架。\n\n### 1.2 只学眼前用得上的 Java\n\n变量保存当前值，例如电机功率；方法把一个动作起名字，例如 setPower；类把相关状态和方法放在一起；if根据条件选择；while重复执行。先能在这份代码里指出它们各在哪里，再去看语法书会轻松很多。\n\n## 第二章｜从“会跑”到“会控制硬件”\n\n### 2.1 hardwareMap 是代码与机器人之间的对照表\n\nhardwareMap.get(DcMotor.class, \"intake_motor\") 有两部分：前面是设备类型，后面是 Robot Controller 配置里的名字。去年 8347 的 Blue_Solo_Innovate.java 就用 intake_motor、servo1、servo2 创建 Intake 对象。改 Java 文件名不会自动修改硬件配置；配置名拼错时，OpMode 通常在初始化阶段就停住。\n\n### 2.2 读 8347 的第一个子系统：Intake.java\n\n路径：TeamCode/src/main/java/teamcode/subsystem/Intake.java。这个类接收一个 DcMotor 和两个 Servo。构造函数只保存硬件引用、设置电机方向；ballintake() 设定吸球状态，ballouttake() 设定吐球状态，stop() 停止电机；真正把数值写进硬件的地方是私有 update()。\n\n沿一条真实调用链读，而不是从第一行背到最后：TeleOp 检测到按键 → 调用 intake.ballintake() → 写入 servoValue 和 motorPower → update() → 两个舵机 setPosition、一个电机 setPower。自己画出这张箭头图，再分别追 ballouttake() 和 stop()。\n\n读代码时不要忽略差异：Intake.stop() 把 servoValue 设为 0，而 autostop() 设为 0.5；注释里“完全停”和实际舵机位置未必是一回事。ballstuck 为 true 时，update() 对舵机和电机又采用另一套输出。这里先记录“代码确实这样写”，不要还没看实车就认定哪个值正确。\n\n## 第三章｜TeleOp=交通枢纽\n\n打开TeamCode/src/main/java/teamcode/teleop/Blue_Solo_Innovate.java。它比较长，不要一口气读完整个文件。先只看 runOpMode()：创建 drivetrain、intake、shooter、transfer，显示初始化状态，waitForStart()，然后在 while 循环里不断读取位置、开底盘、维护发射轮、处理按键、更新 Transfer、推送 telemetry。\n\n把主循环每一行归入四类：读输入／读传感器、做决定、写硬件、显示信息。一行暂时看不懂，就先写“它属于哪类”，然后进入对应子系统；不要在主文件里无限跳转。\n\n目标：能说出 OpMode 和子系统的分工：\n\nOpMode 管时序和输入，子系统管一种机构的状态与输出；同一个电机最好只有一个清楚的控制者。\n\n## 第四章｜底盘\n\n读 SuperDrivetrain.java 时分两层。drive(Gamepad, powerScale) 是机器人视角的麦轮混控；driveFieldOriented(...) 先用 Pinpoint 的 heading 把手柄输入旋转到机器人坐标，再混合四轮，并对最大功率做归一化。不要把两个方法当作完全相同的实现：前者直接写功率，后者对四轮输出除以共同的 max。\n\n为什么要归一化？前进、横移和旋转同时较大时，某个轮子的计算功率会超过 1。如果逐轮裁剪，四轮比例变了，机器人运动方向也可能偏。共同除以四轮绝对值的最大值，可以保留原来的比例。\n\n## 第五章｜状态机\n\nTransfer 和 Shooter 的动作不是一帧就结束的：送料需要电机走到位置，Shooter 需要升速，连发还要等间隔。初学时最容易写出“按键 → while 一直等 → 下一步”；这样底盘和其他按钮在等待期间都得不到更新。更稳妥的想法是状态机。\n\n```Plain Text\nIDLE → STARTING → MOVING → DONE\n                    ↘ TIMEOUT / CANCELLED\n```\n\n进入 MOVING 时只启动一次电机；之后每一轮 loop 调用 update() 检查编码器、限位开关和时间。完成、超时、取消都要有明确去向。这样 TeleOp 每轮仍能处理驾驶输入和 Stop。\n\n用去年的 Transfer.java 当阅读题：pushOnce() 设置目标位置、模式和功率后，很快把 running 设回 false。此时电机可能还在走，变量却已经表示“不在运行”。再看构造函数的 dpad_left：它接收的是创建对象那一刻的按键值，不会随着后续手柄输入自动变化。不要先全盘重写；先用 telemetry 同时显示 running、motor.isBusy()、编码器、两个限位开关，观察真实时序。\n\n## 第六章｜Shooter\n\n发射轮的目标不是“电机转了”，而是需要时达到指定速度，并在每次发射掉速后迅速恢复。先区分 power（直接给输出）与 velocity（给速度目标并利用编码器反馈）。PIDF 可以暂时按四种作用理解：P 修正当前误差，I 补长期残余误差，D 压快速变化，F 提前提供大致所需输出。\n\n在 Shooter.java 程序中，setPIDF() 只给 motor1 设置了系数。先分别显示两台电机的目标速度、实际速度与误差，确认它们是否真的按同一配置运行；再检查停止动作是否把飞轮输出归零。这里的观察比猜参数更重要。\n\n通过标准：能拿出变化曲线或时间序列解释一次参数修改为什么保留或回退\n\n## 第七章｜定位与自动\n\nPinpoint 给程序一个位姿：x、y、heading。使用 Pedro Pathing 之前，先固定场地原点、正 X、正 Y 与角度正方向；确保 Pinpoint、Pedro 常量和 Auto 起点使用同一套坐标。路径写得漂亮，但定位方向错了，机器人仍会走反。\n\n定位的三个基础测试：静止十秒看漂移；沿两个坐标轴各走已知距离看方向与尺度；原地转一圈看 heading 符号与回零误差。每次只变一个配置，例如偏移、编码器方向或分辨率。去年底盘初始化在 SuperDrivetrain.java，Pedro 相关常量在 pedroPathing/Constants/Constants.java。\n\n理解 Pedro 时只抓住四样东西：Pose 表示位置和朝向；Path/PathChain 表示要走的线或曲线；Follower.followPath(...) 发起路径；Follower.update() 在每一轮推进。发出 followPath 并不等于已经走完。下一段动作必须等到路径完成，或者满足明确的超时与降级条件。\n\n练习：打开 pedroPathing/Examples/Auto_Test2.java，找 Path1 到 Path4 和 pathState。注意每次 followPath 后何时进入下一 state，是否真的等待前一路径结束。先只运行一条短直线，记录起点、目标、终点误差和耗时；一条能重复走对，才加第二条。\n\n目标：能解释“发出路径命令”和“路径已经结束”的差别；Auto 卡住时，知道看当前 state、follower 是否 busy、当前 pose、目标 pose 与计时器。\n\n## 第八章｜视觉\n\nLimelight 与 AprilTag 给的是测量，不是命令。视觉结果可能为空、已过时、被遮挡，或者这帧看到了另一个目标。一个可靠的流程是：每轮只读取一份结果 → 检查有效性和时间戳 → 确认目标 ID → 转成约定的坐标 → 限幅后再参与控制。无效时要有明确动作：保持、降级为手动，或结束本次自动瞄准。\n\n读 teamcode/subsystem/AutoVision.java 与 Vision.java，先只找三件事：哪里取相机结果、哪里判断它有效、哪里使用它。AutoVision 中空结果提示后仍可能继续访问该结果；Vision 中样本不足时也要检查空队列与平均值计算。把“相机没看见目标”当成正常测试场景，而不是偶发例外。\n\n练习：依次测试相机断开、完全无目标、目标刚进入视野、目标被遮住又恢复。telemetry 显示 valid、目标 ID、时间戳和最终控制量。没有有效目标时，不崩溃，也不沿用旧帧持续转向。\n\n通过标准：能把“这一帧看到什么”与“机器人决定怎么动”分开解释，并且每个无目标场景都能重复得到预期结果。\n\n## 第九章｜程序组工作不止是写代码\n\n### 9.1 用 Git 保留能回去的路\n\n一个功能用一个小分支，提交前看 git status 和 git diff。提交信息写清“改了什么、为什么改”，实车记录标明对应 commit。能编译只是第一道门；上车功能还要知道测试条件、结果、已知问题和回滚版本。比赛临近时，稳定版本比一堆没有验证的新功能值钱。\n\n### 9.2 调试时把事实和猜测分开\n\n先写下：做了什么、实际发生什么、预期是什么、发生在哪个版本。再提出一个可以验证的猜测，一次只改变一个变量。比如 Transfer 不动作，先同时显示按键、state、电机 power、encoder 与限位开关；不要一上来把所有延时都加长。\n\n留证据：截图，commit，至少有一种能让别人复现。报错时先看堆栈第一处 TeamCode 的位置；动作错了先确认输入和硬件配置，再检查计算公式。\n\n### 9.3 一定要备份！！！！！！！！！！！！！！！！！\n\n## 实车训练路径\n\n1. Hello Robot：自己建一个 TeleOp，Driver Station 能选择；Start 后 telemetry 连续变化，Stop 后结束。\n\n2. 单个执行器：用低功率控制一个电机或舵机，核对 hardwareMap 名称、方向、停止输出。\n\n3. 麦轮三轴：前进、横移、旋转分别测，再测组合输入；交一张四轮符号表。\n\n4. Field Centric：四个朝向分别测同一场地方向；说明 heading 归零的意义。\n\n5. Intake 重构：读懂吸、吐、停的完整调用链；让同一个按键动作重复十次，记录异常。\n\n6. Transfer 单次动作：用状态机实现启动、运行、完成、超时和取消；动作中底盘仍可驾驶。\n\n7. 三连发：把三次送料和 Shooter 升速/恢复组织起来；每一发都显示当前状态。\n\n8. Shooter 数据：两台电机分别记录速度与误差，比较至少三组重复测试。\n\n9. Pinpoint 校准：静止、直线、旋转三项数据过关，坐标与 heading 符号一致。\n\n10. Pedro 基础路径：一条直线稳定重复，再加转向、曲线和第二条路径。\n\n11. Vision 边界：有效、无目标、遮挡、恢复四种情况都有明确行为，不使用过期结果。\n\n12. 完整交付：从分支、代码、实车证据、review 到合并和回滚，独立完成一项小功能。\n\n每一项都需要留下三样东西：对应的代码版本、至少一次可复现的测试结果、还有尚未解决的问题。失败也照样记录！！！"
   },
   {
     "id": "feishu-mechanical-series",
     "kind": "resource",
     "section": "mechanical",
     "category": "技术教程",
-    "title": "如何设计一台整机？ · 机械组系列教程",
-    "summary": "从赛题分类、SolidWorks 基础到常见零件与整机设计的飞书教学系列。",
-    "tags": ["飞书", "FTC 技术常识", "入门", "SolidWorks"],
-    "url": "https://scnbcycy2sdm.feishu.cn/wiki/VMR4wWSTDiLy8lkHAZ8cmEnangD",
-    "restrictedLink": true,
-    "related": "mechanical-starter"
-  },
-  {
-    "id": "feishu-solidworks-basics",
-    "kind": "resource",
-    "section": "mechanical",
-    "category": "技术教程",
-    "title": "SolidWorks 基础 · 飞书原版教学讲义",
-    "summary": "机械组系列第二讲，可在飞书查看原 PPT。",
-    "tags": ["飞书", "FTC 技术常识", "教学讲义", "SolidWorks"],
-    "url": "https://scnbcycy2sdm.feishu.cn/wiki/CsYwwXXtOiYLAOkkB34cNcwJnnc",
-    "restrictedLink": true,
-    "related": "feishu-mechanical-series"
+    "title": "FTC 机械组课程 · 如何设计与制作一台整机",
+    "summary": "2026–27 赛季 31 讲，涵盖整机设计、制作、结课项目和机械实训。另收录 3 份往季讲义。",
+    "tags": ["Onshape", "SolidWorks", "机械设计", "实训", "入门"],
+    "related": "mechanical-starter",
+    "extra": "34 份课件 · 588 页"
   },
   {
     "id": "mechanical-starter",
@@ -537,24 +521,10 @@
     "kind": "resource",
     "section": "mechanical",
     "category": "工程笔记",
-    "title": "BIOBUZZ 工程笔记与定稿",
-    "summary": "在飞书查看队伍的机器人介绍与工程笔记定稿。",
-    "tags": ["飞书", "BIOBUZZ", "技术文档"],
-    "related": "engineering-transfer-study",
-    "restrictedLink": true,
-    "url": "https://scnbcycy2sdm.feishu.cn/wiki/NV7owCA4ciMDnVkvEgpcbuXNnue"
-  },
-  {
-    "id": "feishu-ftc-quickstart",
-    "kind": "resource",
-    "section": "electrical",
-    "category": "FTC 知识库",
-    "title": "世外 FTC 快速入门 · 飞书知识库",
-    "summary": "队伍知识库中的入门章节，收录赛事入口和川沙中学入门视频。",
-    "tags": ["飞书", "入门", "FTC 技术常识"],
-    "related": "ftc-start",
-    "restrictedLink": true,
-    "url": "https://scnbcycy2sdm.feishu.cn/wiki/OcZBwpbT1iSS7MkmfYhcmIr7nmd#doxcnylfBwp6fzSCdEiH7JeZ0Yd"
+    "title": "ORION I 整车机械设计 · 工程笔记",
+    "summary": "从底盘布局到收集、输送、双飞轮发射与云台协同，在线阅读六页机械工笔。",
+    "tags": ["BIOBUZZ", "技术文档"],
+    "related": "engineering-transfer-study"
   },
   {
     "id": "ftc-intro-video",
@@ -562,9 +532,9 @@
     "section": "outreach",
     "category": "FTC 知识库",
     "title": "FTC 快速入门视频 · 川沙中学",
-    "summary": "直接打开队伍飞书入门章节引用的原视频。",
+    "summary": "感谢川沙中学提供 FTC 入门视频。",
     "tags": ["入门", "视频"],
-    "related": "feishu-ftc-quickstart",
+    "related": "ftc-start",
     "url": "https://www.bilibili.com/video/BV15E411h77D/"
   },
   {

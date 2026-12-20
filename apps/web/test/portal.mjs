@@ -50,6 +50,28 @@ test(
     };
     for (const width of [320, 768, 1440]) {
       await page.setViewportSize({ width, height: 850 });
+      await go('/resources/feishu-mechanical-series');
+      await page.locator('.course-screen img').evaluate((img) => img.decode());
+      assert.equal(await page.locator('.course-list button').count(), 34);
+      assert.equal(await page.locator('a[href*="feishu.cn"]').count(), 0);
+      await page.getByLabel('查找讲义').fill('Onshape');
+      await page.getByRole('button', { name: /A02/ }).click();
+      await page.getByRole('button', { name: '下一页' }).click();
+      assert.ok(page.url().endsWith('#lesson=A02&page=2'));
+      await page.reload();
+      await page.locator('.course-screen img[src="/mech/A02-2.webp"]').evaluate((img) => img.decode());
+      await page.getByLabel('大图阅读').click();
+      await page.keyboard.press('Escape');
+      await page.getByLabel('大图阅读').waitFor();
+      assert.ok(
+        await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
+        'course width ' + width,
+      );
+    }
+    await go('/resources/feishu-solidworks-basics');
+    await page.locator('.course-screen img[src="/mech/L02-1.webp"]').evaluate((img) => img.decode());
+    for (const width of [320, 768, 1440]) {
+      await page.setViewportSize({ width, height: 850 });
       for (const path of [
         '/',
         '/seasons',
@@ -134,8 +156,9 @@ test(
     assert.equal((await source).suggestedFilename(), 'tactile-label-holder.scad');
     await usage.getByRole('radio', { name: '公益科普' }).press('ArrowLeft');
     assert.equal(new URL(page.url()).searchParams.get('collection'), 'technical');
-    await page.getByRole('link', { name: '在飞书查看 · BIOBUZZ 工程笔记与定稿' }).waitFor();
-    assert.ok(await page.getByText('飞书需授权').first().isVisible());
+    await page.getByText('ORION I 整车机械设计 · 工程笔记').waitFor();
+    assert.equal(await page.locator('a[href*="feishu.cn"]').count(), 0);
+    assert.equal(await page.locator('.res-row').filter({ hasText: 'SolidWorks 基础 · 飞书' }).count(), 0);
     assert.equal(await cad.count(), 0);
     await go('/resources');
     await page.getByRole('button', { name: /机械区/ }).click();

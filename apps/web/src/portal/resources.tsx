@@ -1,3 +1,4 @@
+import { series, courseTerms } from './course';
 import { useEffect, useState } from 'react';
 import {
   Search,
@@ -144,7 +145,7 @@ function ResourceRow({
             href={destination + (r.kind === 'resource' && !r.path ? params : '')}
             aria-label={'查看 · ' + r.title}
           >
-            查看
+            {r.id === series ? '在线阅读' : '查看'}
             <ArrowRight size={19} />
           </a>
         )}
@@ -215,6 +216,7 @@ export function ResourceShelf({
       if (tag && !r.tags?.includes(tag)) return false;
       const text = [
         r.title,
+        r.id === series ? courseTerms : '',
         r.category,
         r.extra,
         r.body,

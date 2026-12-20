@@ -94,6 +94,15 @@ export function openStore(path, seeds = [], bootstrap = '') {
       JSON.stringify(defaultSections),
     );
     const ids = new Set(sectionState().sections.map((s) => s.id));
+    // Retire only the original, unedited Feishu seeds. Keep old records for the desk.
+    if (seeds.some((s) => s.id === 'feishu-mechanical-series' && !s.url)) {
+      for (const id of ['feishu-solidworks-basics', 'feishu-ftc-quickstart']) {
+        run(
+          "UPDATE pages SET visible=0,revision=revision+1 WHERE id=? AND revision=1 AND json_extract(data,'$.url') LIKE 'https://scnbcycy2sdm.feishu.cn/%'",
+          id,
+        );
+      }
+    }
     for (const seed of [...seeds].reverse()) {
       const entry = { ...seed };
       if (entry.kind === 'resource' && !ids.has(entry.section)) delete entry.section;
@@ -103,6 +112,16 @@ export function openStore(path, seeds = [], bootstrap = '') {
         JSON.stringify(entry),
         '初始内容',
       );
+      if (
+        !inserted.changes &&
+        ((entry.id.startsWith('feishu-') && !entry.url) || entry.id === 'ftc-intro-video')
+      ) {
+        run(
+          "UPDATE pages SET data=?,revision=revision+1 WHERE id=? AND revision=1 AND (json_extract(data,'$.url') LIKE 'https://scnbcycy2sdm.feishu.cn/%' OR json_extract(data,'$.related')='feishu-ftc-quickstart')",
+          JSON.stringify(entry),
+          entry.id,
+        );
+      }
       if (first.changes && !inserted.changes && entry.kind === 'resource' && entry.section) {
         run(
           `UPDATE pages SET data=json_set(data,'$.section',?)

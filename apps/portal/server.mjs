@@ -160,6 +160,20 @@ async function request(req, res) {
       return me.github && me.portal ? store.linked(me.portal) : undefined;
     }
     if (req.method === 'GET' || req.method === 'HEAD') {
+      if (/^\/mech\/[ABCDEL]\d{2}-[1-9]\d{0,2}\.webp$/.test(path)) {
+        check(
+          store
+            .published()
+            .some(
+              (e) =>
+                e.id ===
+                (path.startsWith('/mech/E') ? 'feishu-engineering-notes' : 'feishu-mechanical-series'),
+            ),
+          '课程已撤下',
+          404,
+        );
+        return sendFile(req, res, join(root, path.slice(1)));
+      }
       if (path === '/portal/session') return json({ user: (await currentUser()) ?? null });
       if (path === '/portal/site')
         return json({ ...store.portal(), githubOnly, workspace: env.PORTAL_WORKSPACE === 'true' });

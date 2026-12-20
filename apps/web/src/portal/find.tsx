@@ -1,3 +1,4 @@
+import { series, courseTerms } from './course';
 import { ArrowUpRight, Search } from 'lucide-react';
 import { useRef, useState } from 'react';
 import { kinds, pages } from './schema';
@@ -28,7 +29,15 @@ export function Find({ items, sections, workspace }: PageProps & { workspace?: b
         kind: kinds[i.kind][0],
         group: kinds[i.kind][1],
         href: '/' + kinds[i.kind][1] + '/' + encodeURIComponent(i.id),
-        content: [i.category, departments.get(i.section ?? ''), i.body, i.extra, i.date, ...(i.tags ?? [])],
+        content: [
+          i.id === series ? courseTerms : '',
+          i.category,
+          departments.get(i.section ?? ''),
+          i.body,
+          i.extra,
+          i.date,
+          ...(i.tags ?? []),
+        ],
       })),
     ...rows.map((i) => ({
       title: i.title,

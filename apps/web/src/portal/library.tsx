@@ -1,3 +1,4 @@
+import { Course, series } from './course';
 import { returnUrl } from './readingPosition';
 import { useState } from 'react';
 import { ArrowLeft, ArrowRight, ArrowUpRight, Play, Search } from 'lucide-react';
@@ -121,11 +122,25 @@ function Reading({ body }: { body: string }) {
         return part
           .trim()
           .split(/\n{2,}/)
-          .map((paragraph, j) => (
-            <p className="copy" key={i + '-' + j}>
-              {paragraph}
-            </p>
-          ));
+          .map((paragraph, j) =>
+            paragraph.startsWith('##') ? (
+              <h3 key={i + '-' + j}>{paragraph.replace(/^#+\s*/, '')}</h3>
+            ) : paragraph.startsWith('```') ? (
+              <pre key={i + '-' + j}>{paragraph.replace(/^```[^\n]*\n?|\n?```$/g, '')}</pre>
+            ) : (
+              <p className="copy" key={i + '-' + j}>
+                {paragraph.split(/(https:\/\/[a-zA-Z0-9./_-]+)/g).map((part, k) =>
+                  k % 2 ? (
+                    <a key={k} href={part}>
+                      {part}
+                    </a>
+                  ) : (
+                    part
+                  ),
+                )}
+              </p>
+            ),
+          );
       })}
     </div>
   );
@@ -215,7 +230,22 @@ function Detail({
             </a>
           )
         )}
-        <Attachment item={item} />
+        {item.id === series ? (
+          <Course />
+        ) : item.id === 'feishu-engineering-notes' ? (
+          <div className="course-notes">
+            {Array.from({ length: 6 }, (_, i) => (
+              <img
+                loading="lazy"
+                key={i}
+                src={'/mech/E01-' + (i + 1) + '.webp'}
+                alt={'ORION I 机械工笔 · 第 ' + (i + 1) + ' 页'}
+              />
+            ))}
+          </div>
+        ) : (
+          <Attachment item={item} />
+        )}
         {item.kind === 'resource' && <Lesson key={item.id} id={item.id} />}
         {item.body && <Reading body={item.body} />}
         {guide && <PdfPreview title={guide[1]} url={'/8347-' + guide[0]} />}
@@ -575,7 +605,13 @@ export function Resources(props: PageProps & { workspace?: boolean }) {
       <Detail
         list={items.filter((i) => i.kind === 'resource')}
         items={items}
-        slug={slug}
+        slug={
+          slug === 'feishu-solidworks-basics'
+            ? series
+            : slug === 'feishu-ftc-quickstart'
+              ? 'ftc-intro-video'
+              : slug
+        }
         path={'/resources' + location.search}
         back="资料库"
       />
