@@ -180,6 +180,10 @@ function Calendar({ events, today }: { events: Entry[]; today: string }) {
       ...dated.flatMap((event) => [dateOf(event).slice(0, 7), endOf(event).slice(0, 7)]),
     ]),
   ].sort();
+  const available = months.filter((key) =>
+    dated.some((item) => dateOf(item).startsWith(key) || endOf(item).startsWith(key)),
+  );
+  const nearby = available.find((key) => key > month) ?? available.at(-1);
   const [year, m] = month.split('-').map(Number);
   const first = (new Date(year, m - 1, 1).getDay() + 6) % 7;
   const count = new Date(year, m, 0).getDate();
@@ -229,7 +233,7 @@ function Calendar({ events, today }: { events: Entry[]; today: string }) {
                 <ChevronRight aria-hidden />
               </button>
             </div>
-            <div className="out-days">
+            <div className="out-days" key={month}>
               {Array.from('一二三四五六日', (day) => (
                 <b key={day} aria-hidden>
                   {day}
@@ -283,7 +287,14 @@ function Calendar({ events, today }: { events: Entry[]; today: string }) {
               {scheduled.length ? (
                 <Agenda events={day ? daily : scheduled} today={today} query={query} />
               ) : (
-                <p>这个月还没有公布日程。</p>
+                <div>
+                  <p>这个月还没有公布日程。</p>
+                  {nearby && (
+                    <button className="out-link" onClick={() => choose(nearby)}>
+                      查看 {nearby.replace('-', ' 年 ')} 月活动 <ArrowUpRight aria-hidden />
+                    </button>
+                  )}
+                </div>
               )}
             </div>
             {!!pending.length && (
@@ -362,7 +373,11 @@ export function Events({ items, slug }: PageProps) {
   const events = entries(items, 'event').sort((a, b) => dateOf(a).localeCompare(dateOf(b)));
   if (!slug)
     return (
-      <div className="outreach">
+      <div className="outreach fd-agenda">
+        <div className="fd-steps">
+          <a href="/matches">FIRST 赛事中心 ↗</a>
+          <a href="/community/event">报名参加活动 ↗</a>
+        </div>
         <Calendar events={events} today={today} />
       </div>
     );
@@ -523,6 +538,9 @@ function Directory({ list }: { list: Entry[] }) {
   );
 }
 
+function panelLogo(logo: string) {
+  return logo === '/orbit.svg' ? '/orbit-ink.svg' : logo;
+}
 function PartnerMap({ list, team }: { list: Entry[]; team: string }) {
   const regions = new Map<string, Entry[]>();
   for (const item of list) {
@@ -534,7 +552,7 @@ function PartnerMap({ list, team }: { list: Entry[]; team: string }) {
   return (
     <div className="out-network">
       <div className="out-hub">
-        <img src={useContext(LogoContext)} alt="" />#{team}
+        <img src={panelLogo(useContext(LogoContext))} alt="" />#{team}
       </div>
       <div>
         {Array.from(regions, ([region, members]) => (
@@ -569,94 +587,57 @@ export function Support({ items, slug, team }: PageProps) {
       </div>
     );
   }
-  const paths = [
-    ['学生', '加入 ' + team, form('join', 'support')],
-    ['老师', '邀请我们开展讲座', '#out-workshops'],
-    ['企业', '了解队伍需求', '#out-needs'],
-  ];
   return (
-    <div className="outreach">
-      <div className="piece out-paths">
-        {paths.map(([role, label, href]) => (
-          <a key={role} href={href}>
-            <span>我是{role}</span>
-            <strong>
-              {label}
-              <ArrowRight aria-hidden />
-            </strong>
-          </a>
-        ))}
+    <div className="outreach fd-audience">
+      <div className="fd-steps">
+        <a href={form('join', 'support')}>加入 {team} ↗</a>
+        <a href={form('workshop', 'support')}>邀请我们开展讲座 ↗</a>
+        <a href={form('sponsor', 'support')}>洽谈赞助 ↗</a>
       </div>
-      <Section title="校园讲座" id="out-workshops">
-        {workshops.length ? (
-          <Directory list={workshops} />
-        ) : (
-          <p className="copy">
-            还没有公布课程适合的年级。邀请时请告诉我们学生的年级、接触机器人的经历和想了解的主题。
-          </p>
-        )}
-        <div className="row">
-          <a className="btn" href={form('workshop', 'support')}>
-            邀请我们开展讲座 <ArrowRight aria-hidden />
-          </a>
-          <a className="out-link" href="/events">
-            浏览活动与课后资料
-          </a>
+      <section id="out-workshops">
+        <h2>校园讲座</h2>
+        <div>
+          {workshops.length ? (
+            <Directory list={workshops} />
+          ) : (
+            <p>邀请时请注明年级、机器人基础和课程方向。</p>
+          )}
+          <a href="/events">活动与课后资料 ↗</a>
         </div>
-      </Section>
-      <Section title="队伍需求" id="out-needs">
-        {needs.length ? (
-          <Directory list={needs} />
-        ) : (
-          <p className="copy">
-            具体清单尚未公布。如果您能提供零件、材料或经费支持，欢迎先与我们沟通用途和合作方式。
-          </p>
-        )}
-        <div className="row">
-          <a className="btn ink" href={form('sponsor', 'support')}>
-            洽谈赞助 <ArrowRight aria-hidden />
-          </a>
-          <a className="out-link" href="/brand/proposal">
-            查看赞助方案草案
-          </a>
+      </section>
+      <section id="out-needs">
+        <h2>队伍需求</h2>
+        <div>
+          {needs.length ? <Directory list={needs} /> : <p>欢迎与我们商议零件、材料和经费支持。</p>}
+          <a href="/brand/proposal">查看赞助方案草案 ↗</a>
         </div>
-      </Section>
-      <Section title="联系我们">
-        {contacts.length > 0 && <Directory list={contacts} />}
-        <div className="row">
-          <a className="btn ink" href={form('message', 'support')}>
-            给战队留言
-          </a>
-          <a className="btn outline" href={form('partner', 'support')}>
-            申请校际或战队合作
-          </a>
-          <a className="out-link" href={form('feedback', 'support')}>
-            反馈网站问题
-          </a>
+      </section>
+      <section>
+        <h2>联系我们</h2>
+        <div>
+          {!!contacts.length && <Directory list={contacts} />}
+          <div className="row">
+            <a href={form('message', 'support')}>给战队留言 ↗</a>
+            <a href={form('partner', 'support')}>申请校际或战队合作 ↗</a>
+            <a href={form('feedback', 'support')}>反馈网站问题 ↗</a>
+          </div>
         </div>
-      </Section>
-      <Section title="赞助商与合作伙伴地图">
-        {partners.length ? (
-          <PartnerMap list={partners} team={team} />
-        ) : (
-          <p>
-            暂无公开的合作名单。
-            <a className="out-link" href={form('partner', 'partners')}>
-              介绍合作计划
-            </a>
-          </p>
-        )}
-      </Section>
-      <Section title="战队友链">
-        {friends.length > 0 && <Directory list={friends} />}
-        <a className="out-link" href={form('partner', 'friends')}>
-          推荐战队官网 <ArrowRight aria-hidden />
-        </a>
-      </Section>
+      </section>
+      <section>
+        <h2>合作伙伴</h2>
+        <div>
+          {partners.length ? (
+            <PartnerMap list={partners} team={team} />
+          ) : (
+            <a href={form('partner', 'partners')}>介绍合作计划 ↗</a>
+          )}
+          {!!friends.length && <Directory list={friends} />}
+          <a href={form('partner', 'friends')}>推荐战队官网 ↗</a>
+        </div>
+      </section>
     </div>
   );
 }
-
 function Proposal({ items, team, name, slug }: PageProps) {
   const draft = entries(items, 'proposal').find((item) => item.id === slug) ?? entries(items, 'proposal')[0];
   const needs = entries(items, 'need');
@@ -751,7 +732,7 @@ function Concept({ item, team }: { item: Entry; team: string }) {
         <g>
           <path
             d="M121 18Q150 36 179 18L212 28L250 75L216 99L201 82V185H99V82L84 99L50 75L88 28Z"
-            fill="var(--dark)"
+            fill="var(--paper)"
           />
           <path
             d="M121 18Q150 65 179 18M56 70L88 92M244 70L212 92"
@@ -768,13 +749,13 @@ function Concept({ item, team }: { item: Entry; team: string }) {
         <g transform="rotate(-10 150 100)">
           {pin ? (
             <>
-              <circle cx="150" cy="100" r="81" fill="var(--dark)" stroke="white" strokeWidth="6" />
+              <circle cx="150" cy="100" r="81" fill="var(--paper)" stroke="white" strokeWidth="6" />
               <circle cx="150" cy="100" r="71" fill="none" stroke="var(--fire)" strokeWidth="3" />
               <image href={logo} x="95" y="59" width="110" height="82" />
             </>
           ) : (
             <>
-              <path d="M42 54H262L247 146H27Z" fill="var(--dark)" stroke="white" strokeWidth="8" />
+              <path d="M42 54H262L247 146H27Z" fill="var(--paper)" stroke="white" strokeWidth="8" />
               <image href={logo} x="52" y="70" width="80" height="60" />
               <text x="138" y="120" fill="white" fontSize="61">
                 {team}
@@ -833,64 +814,55 @@ export function BrandPage(props: PageProps) {
     );
   }
   return (
-    <div className="outreach">
-      <section className="piece out-kit">
-        <div className="out-lockup">
-          <img src={logo} alt={name + ' 队标'} />
-          <strong>FTC #{team}</strong>
-        </div>
-        <div className="stack">
-          <h2>媒体资料包</h2>
-          <h3>{name}</h3>
-          <p>建议使用深色背景，保持队标原始比例，四周留白。使用前请联系战队确认授权范围。</p>
-          <div className="row out-colors">
-            <span>#0B0D11</span>
-            <span>#FF422E</span>
-            <span>#FFFFFF</span>
+    <div className="outreach fd-audience">
+      <div className="fd-brandbook">
+        <img src={logo} alt={name + ' 队标'} />
+        <div>
+          <h2>{name}</h2>
+          <p>FTC #{team}</p>
+          <p>使用前请联系战队确认授权范围。保留队标原始比例与四周留白。</p>
+          <div className="fd-swatches">
+            {['#0B0D11', '#FF422E', '#FFFFFF'].map((c) => (
+              <span key={c}>
+                <i style={{ background: c }} />
+                {c}
+              </span>
+            ))}
           </div>
+          <a
+            className="btn"
+            href={logo}
+            download={'FTC-' + team + '-logo.' + (logo.split('.').pop()?.split('?')[0] || 'png')}
+          >
+            下载队标 <Download />
+          </a>
+        </div>
+      </div>
+      <section>
+        <h2>媒体资料包</h2>
+        <div>
+          {!!kit.length && <Directory list={kit} />}
+          <a href={form('message', 'kit')}>索取授权照片及宣传素材 ↗</a>
+        </div>
+      </section>
+      <section>
+        <h2>赞助合作方案</h2>
+        <div className="row">
+          <a href="/brand/proposal">查看与下载草案 ↗</a>
+          <a href={form('sponsor', 'brand')}>联系战队洽谈赞助 ↗</a>
+        </div>
+      </section>
+      {!!merch.length && <Merchandise list={merch} team={team} />}
+      <section>
+        <h2>公众号与媒体报道</h2>
+        <div>
+          {!!press.length && <Directory list={press} />}
           <div className="row">
-            <a
-              className="btn"
-              download={'FTC-' + team + '-logo.' + (logo.split('.').pop()?.split('?')[0] || 'png')}
-              href={logo}
-            >
-              下载队标
-              <Download aria-hidden />
-            </a>
-            <a className="out-link" href={form('message', 'kit')}>
-              索取授权照片及宣传素材
-            </a>
+            <a href={form('message', 'press')}>联系采访 ↗</a>
+            <a href="/news">阅读战队新闻 ↗</a>
           </div>
         </div>
       </section>
-      {!!kit.length && (
-        <Section title="照片与宣传素材">
-          <Directory list={kit} />
-        </Section>
-      )}
-      <Section title="赞助合作方案">
-        <p className="copy">草案列出支持方向、合作步骤和成果署名建议，可下载文本或打印为 PDF。</p>
-        <div className="row">
-          <a className="btn ink" href="/brand/proposal">
-            查看与下载草案 <ArrowRight aria-hidden />
-          </a>
-          <a className="out-link" href={form('sponsor', 'brand')}>
-            联系战队洽谈赞助
-          </a>
-        </div>
-      </Section>
-      {!!merch.length && <Merchandise list={merch} team={team} />}
-      <Section title="公众号与媒体报道">
-        {press.length ? <Directory list={press} /> : <p>暂未收录公开报道。</p>}
-        <div className="row">
-          <a className="out-link" href={form('message', 'press')}>
-            联系采访 <ArrowRight aria-hidden />
-          </a>
-          <a className="out-link" href="/news">
-            阅读战队新闻
-          </a>
-        </div>
-      </Section>
     </div>
   );
 }

@@ -3,11 +3,13 @@ import { DecisionLayer } from './decision';
 import { lazy, Suspense, useEffect } from 'react';
 import { createRoot } from 'react-dom/client';
 import { path, query, labels, useApi, web, workspace, type Site, type Account, type Content } from './api';
-import { Header, Brand, Links, Notice, AccountPanel } from './shell';
+import { Header, Links, Notice, AccountPanel } from './shell';
 import { Collection, Article } from './content';
 import '@fontsource/barlow-condensed/latin-800.css';
 import './theme.css';
 import './frame.css';
+import './flightDeck.css';
+import { useMotion } from './motion';
 const Studio = lazy(() => import('./studio'));
 function LoginResult({ user }: { user?: Account }) {
   const failure = query.get('error');
@@ -52,6 +54,7 @@ function canOpen(user: Account, site: Site) {
   );
 }
 function App() {
+  useMotion();
   const site = useApi<Site>('/site'),
     user = useIdentity(true);
   const member = !!user.value?.roles.length;
@@ -78,6 +81,16 @@ function App() {
       .filter(Boolean)
       .join(' | ');
   }, [site.value, c]);
+  const unified =
+    workspace &&
+    path === '/accounts' &&
+    user.value?.github &&
+    user.value.portal &&
+    user.value.roles.includes('admin');
+  useEffect(() => {
+    if (unified) location.replace('/manage?tab=accounts&view=team');
+  }, [unified]);
+  if (unified) return <p role="status">正在进入网站管理…</p>;
   if (!site.value || (path === '/' && !c && !detail.error) || (account && checkingUser))
     return site.error ? (
       <Notice error={site.error} />
@@ -90,7 +103,7 @@ function App() {
   return (
     <>
       <Header site={data} user={user.value} home={path === '/' && c?.blocks?.[0]?.type === 'hero'} />
-      <main>
+      <main className="crew">
         {account ? (
           <div className="wrap paper workspace-pane">
             <Suspense fallback={<Notice />}>
@@ -98,6 +111,11 @@ function App() {
                 <Studio site={data} user={user.value} />
               ) : (
                 <div className="stack work-profile">
+                  {workspace && (
+                    <a className="crew-home" href="/">
+                      ← 返回战队官网
+                    </a>
+                  )}
                   <h1>{emptyHome ? '队内工作区' : team ? '队内资料' : labels[path.slice(1)]}</h1>
                   {work && user.value && <p role="alert">当前账号无权访问此页面。</p>}
                   {user.error && user.error.status !== 401 && <p role="alert">{user.error.message}</p>}
@@ -117,20 +135,13 @@ function App() {
           <Notice error={detail.error} />
         )}
       </main>
-      <footer>
-        <div className="wrap">
-          <div className="split">
-            <Brand site={data} />
-            <div className="row">
-              <Links links={data.navigation.footer} />
-              {data.site?.contact && !data.site.contact.endsWith('@example.org') && (
-                <a href={'mailto:' + data.site.contact}>联系战队</a>
-              )}
-            </div>
-          </div>
-          <p>{data.site?.summary}</p>
-        </div>
-      </footer>
+      <div className="fd-base">
+        <a href={web('/')}>{data.site?.title}</a>
+        <Links links={data.navigation.footer} />
+        {data.site?.contact && !data.site.contact.endsWith('@example.org') && (
+          <a href={'mailto:' + data.site.contact}>联系战队</a>
+        )}
+      </div>
     </>
   );
 }

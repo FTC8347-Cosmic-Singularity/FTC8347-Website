@@ -45,7 +45,7 @@ test(
     const click = (text) => page.getByText(text, { exact: true }).first().click();
     const go = async (path) => {
       await page.goto(path);
-      await page.locator('header').waitFor();
+      await page.locator('header.fd-bar').waitFor();
       await page.evaluate(() => document.fonts.ready);
     };
     for (const width of [320, 768, 1440]) {
@@ -61,13 +61,23 @@ test(
       await page.reload();
       await page.locator('.course-screen img[src="/mech/A02-2.webp"]').evaluate((img) => img.decode());
       await page.getByLabel('大图阅读').click();
+      const viewer = page.getByRole('dialog', { name: '讲义大图' });
+      await viewer.waitFor();
+      await page.keyboard.press('Tab');
+      assert.ok(await viewer.evaluate((el) => el.contains(document.activeElement)));
+      await viewer.getByRole('button', { name: '退出大图' }).focus();
+      await page.keyboard.press('ArrowLeft');
+      assert.ok(page.url().endsWith('#lesson=A02&page=1'));
       await page.keyboard.press('Escape');
       await page.getByLabel('大图阅读').waitFor();
+      assert.ok(await page.getByLabel('大图阅读').evaluate((el) => document.activeElement === el));
       assert.ok(
         await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
         'course width ' + width,
       );
     }
+    await go('/seasons/biobuzz');
+    await page.locator('img[src="/mech/orion-i.webp"]').evaluate((image) => image.decode());
     await go('/resources/feishu-solidworks-basics');
     await page.locator('.course-screen img[src="/mech/L02-1.webp"]').evaluate((img) => img.decode());
     for (const width of [320, 768, 1440]) {
@@ -115,6 +125,9 @@ test(
     await page.locator('[name=password]').fill(randomBytes(20).toString('hex'));
     await click('创建并登录');
     await click('收件箱');
+    await page.getByLabel('处理进度').selectOption('已完成');
+    await page.getByText('没有符合条件的来信。').waitFor();
+    await click('清除筛选');
     await page.locator('.port-letter summary').click();
     await page.locator('[name=reply]').fill('已答复');
     await page.locator('[name=shared]').check();
@@ -124,6 +137,10 @@ test(
     await page.getByText('试运行', { exact: true }).waitFor();
     await go('/manage');
     await page.getByLabel('内容类型').selectOption('resource');
+    await page.reload();
+    await page.getByLabel('发布状态').selectOption('hidden');
+    assert.equal(await page.getByLabel('内容类型').inputValue(), 'resource');
+    await click('清除筛选');
     await page.getByRole('button', { name: /新建共享资料/ }).click();
     await page.locator('[name=title]').fill('测试资料');
     await page.getByLabel('列表简介（选填）').fill('便于检索的简介');
@@ -161,10 +178,12 @@ test(
     assert.equal(await page.locator('.res-row').filter({ hasText: 'SolidWorks 基础 · 飞书' }).count(), 0);
     assert.equal(await cad.count(), 0);
     await go('/resources');
-    await page.getByRole('button', { name: /机械区/ }).click();
     await page.getByLabel('搜索资料').fill('连接板');
+    await page.getByRole('button', { name: /更多筛选/ }).click();
+    await page.getByLabel('资料分区').selectOption('mechanical');
     await page.getByLabel('资料类型').selectOption('CAD 模型');
     await page.getByLabel('资料标签').selectOption('机械');
+    await page.keyboard.press('Escape');
     const current = page.url();
     const row = page.locator('.res-row').filter({ hasText: '参数化连接板' });
     await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);

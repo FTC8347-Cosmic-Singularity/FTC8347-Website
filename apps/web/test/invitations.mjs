@@ -168,6 +168,17 @@ for (const githubOnly of [true, false])
         assert.ok((await me()).roles.includes('admin'));
         await guest.goto('/manage');
         await guest.getByText('账号与邀请', { exact: true }).waitFor();
+        await click(guest, '账号与邀请');
+        await guest.getByLabel('邀请身份').waitFor();
+        await click(guest, '队员账号');
+        await guest.locator('.acct-record').first().waitFor();
+        await guest.locator('.acct-record').first().getByRole('button', { name: '网站权限' }).click();
+        assert.ok(await guest.getByLabel('搜索网站账号').inputValue());
+        await click(guest, '显示全部');
+        for (const width of [320, 390, 768, 1440]) {
+          await guest.setViewportSize({ width, height: 850 });
+          await fits(guest);
+        }
         await click(guest, '退出登录');
         await guest.waitForURL(baseURL + '/');
         assert.equal((await guest.request.get('/api/v1/auth/me')).status(), 401);
@@ -189,6 +200,7 @@ for (const githubOnly of [true, false])
         await other.getByText(/网站或工作区邀请有误/).waitFor();
         assert.deepEqual((await (await other.request.get('/api/v1/auth/me')).json()).roles, []);
         await guest.goto('/work/accounts');
+        await guest.waitForURL('**/manage?tab=accounts&view=team');
         await click(guest, '邀请队员');
         await guest.getByLabel('队员姓名').fill('访客入队');
         await click(guest, '生成邀请码');

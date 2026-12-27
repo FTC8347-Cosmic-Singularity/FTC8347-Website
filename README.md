@@ -142,3 +142,23 @@ Serve `apps/web/dist` with an index.html fallback for frontend routes. Proxy `/a
 构建后托管 `apps/web/dist`，前端路由回退至 `index.html`；优先将 `/api` 原样转发给 API 服务并关闭缓存。`WEB_ORIGIN` 和 `API_ORIGIN` 均设置为同一公开 HTTPS 源。`pnpm start` 仅启动 API，不要把演示服务暴露到公网。
 
 Run `pnpm test:web` for an isolated browser smoke test with installed Edge (Windows) or Chrome (other platforms). 浏览器测试另起临时数据库和 15173 端口，不改动开发数据。
+
+### FIRST 官方赛事数据
+
+门户进程读取服务端环境变量 `FTC_USERNAME` 和 `FTC_TOKEN`。通过进程管理器的私密配置注入，勿使用 VITE 前缀。更新凭据后重启门户。首次启动在 `PORTAL_DATA` 中创建 `first.sqlite`，后台自动同步 [FIRST FTC API](https://ftc-api.firstinspires.org/v2.0/) 至本地快照。备份 SQLite 应使用在线备份或停机备份。
+
+`GET /portal/first` 始终读取本地快照。默认显示当前参赛赛事、下一站或最近一站。按照赛事当地日期，比赛日每 10 秒同步赛程、官方比分和排名，赛前每 5 分钟检查。官方名单与淘汰赛联盟独立更新。站点没有访客时同步照常运行。请求失败会继续提供最近可用快照，页面显示上次同步时间。
+
+`/matches?team=8347` 可直接查队号。接口的 `full` 参数附带场次、官方排名、淘汰联盟和本站实力分析，`search` 配合 `offset` 分页检索目录，`history` 返回队伍档案和已归档的逐站数据。可通过 `season` 和 `event` 选择赛季与赛事。后台分批归档当前及之前两个赛季的赛事，优先更新本队赛事与同赛区近期赛事，档案会显示归档进度。
+
+实力指数使用已结束赛事的官方名次和联盟得分拟合的单队贡献。当前和上一赛季的估分分别在各自赛季内比较，当前赛季数据增加时，上一赛季的影响会降低。本站有效比分逐步更新实力，已公布对阵中的胜平负和剩余场次胜率会参与名次预估。奖励积分、官方同分细则和未公布对阵会影响实际排名。预估在后台使用已有快照计算，低样本队伍留空或标注样本较少。赛前注册顺位不会显示为官方名次，也不会计入历史战绩。
+
+队内侦察在 `/matches?view=scout`。队员可从对阵表选择队伍和场次，保存单机估分、运行情况及观察备注。结果可按队伍浏览或导出 CSV。每位观察员可编辑自己的记录，队内记录由登录权限保护并存储在 `PORTAL_DATA/scouting.sqlite`，应纳入数据备份。
+
+`/matches?view=schedule` 默认显示所选赛事的全部场次，`matches=ours`、`qual`、`playoff` 可指定范围。队伍档案按赛季汇总已出分的资格赛和淘汰赛，依 FIRST 赛事分类展示中国国赛、世锦赛及其他锦标赛成绩。晋级依据由独立后台任务同步 FIRST advancement 名单并落盘，分区名次和父赛事的晋级名单分别显示。
+
+`/matches?view=simulate` 可从本站名单自选四队，也可以从对阵表带入红蓝双方。胜率在浏览器中即时计算，与后端资格赛预测使用同一概率模型。队伍缺少样本时概率会更接近五五开，双方各需至少一支有样本的队伍才能显示预测。队伍档案并列显示按实力的排序和结合赛程的预估名次，并汇总尚未出分、可估算场次的预计胜场。
+
+世界排名使用 [FTCScout](https://ftcscout.org/) 的赛季 Quick Stats，显示队伍在该赛季的总分、自动、手动和终局 OPR 及其全球名次。赛事中心为本站参赛队分批同步，并在队伍档案中展示已取得的赛季数据。本站正式名次由 FIRST 提供。
+
+运行 `node --test apps/portal/first.test.mjs apps/portal/practice.test.mjs` 可离线检查赛事快照、实力估算、练习赛和侦察权限。使用 `node scripts/first-backtest.mjs <快照文件> 2024,2025,2026` 可用本地 SQLite 快照或压缩 JSONL 导出回测胜率和排名预测。可追加旧版 `apps/portal` 目录作为对照。

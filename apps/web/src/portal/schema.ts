@@ -40,6 +40,7 @@ export const pages: Record<string, string> = {
   team: '关于战队',
   news: '新闻公告',
   seasons: '赛季档案',
+  matches: '赛事中心',
   events: '活动日历',
   media: '影像中心',
   resources: '资料分享',

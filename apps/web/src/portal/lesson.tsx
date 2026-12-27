@@ -50,25 +50,30 @@ export function RampLab() {
           role="img"
           aria-label={groups[Number(high)] + '垫起纸板，纸球从左侧高处向右滚到坡底线。'}
         >
-          <path d="M15 185H485 M325 174V204" stroke="white" strokeWidth="2" />
+          <path d="M15 185H485 M325 174V204" stroke="var(--paper)" strokeWidth="2" />
           {[0, 1].slice(0, high ? 2 : 1).map((n) => (
             <g key={n} transform={`translate(${base - 47} ${139 - n * 48})`}>
-              <rect width="46" height="44" fill="#ff4934" />
-              <path d="M4 9H46V35H4Z" fill="white" />
+              <rect width="46" height="44" fill="var(--panel-accent)" />
+              <path d="M4 9H46V35H4Z" fill="var(--paper)" />
             </g>
           ))}
           <g transform={`translate(325 183) rotate(${(Math.asin(height / 260) * 180) / Math.PI})`}>
-            <path d="M-260 0H0" stroke="white" strokeWidth="6" />
-            <circle cx="-237" cy="-24" r="21" fill="#ff4934" />
+            <path d="M-260 0H0" stroke="var(--paper)" strokeWidth="6" />
+            <circle cx="-237" cy="-24" r="21" fill="var(--panel-accent)" />
             <path
               d="M-248 -32L-230 -20L-239 -8M-230 -20L-218 -28"
-              stroke="#64170f"
+              stroke="var(--ink)"
               fill="none"
               strokeWidth="3"
             />
-            <path d="M-170 -22H-90L-103 -35M-90 -22L-103 -9" stroke="white" strokeWidth="4" fill="none" />
+            <path
+              d="M-170 -22H-90L-103 -35M-90 -22L-103 -9"
+              stroke="var(--paper)"
+              strokeWidth="4"
+              fill="none"
+            />
           </g>
-          <text x="325" y="226" textAnchor="middle" fontSize="23" fill="white">
+          <text x="325" y="226" textAnchor="middle" fontSize="23" fill="var(--paper)">
             坡底线
           </text>
         </svg>

@@ -1,5 +1,5 @@
 import { Fragment, type ReactNode, useLayoutEffect, useRef } from 'react';
-import { ArrowDown, ArrowRight, ArrowUpRight } from 'lucide-react';
+import { ArrowDown, ArrowRight, MapPin } from 'lucide-react';
 import { type Block, type Site } from './api';
 import { Target } from './shell';
 import { OrbitMotion } from './orbitMotion';
@@ -64,57 +64,68 @@ export function Hero({ block, site, city, dispatch }: Intro) {
         <div className="shade" aria-hidden />
         <div className="wrap cockpit">
           <div className="intro">
-            <div className="identity">
-              <span>FTC TEAM {site.site?.teamNumber && <b>#{site.site.teamNumber}</b>}</span>
-              {city && <span>{city}</span>}
-            </div>
-            <h1 className={pair ? 'cosmic' : extended ? 'long-title' : undefined}>
-              {pair ? (
-                <>
-                  <NameLine word={pair[1]} /> <NameLine word={pair[2]} />
-                </>
-              ) : extended ? (
-                heading.split(/(?<=[a-z])(?=[A-Z])/).map((part, i) => (
-                  <Fragment key={i}>
-                    {i > 0 && <wbr />}
-                    {part}
-                  </Fragment>
-                ))
-              ) : (
-                heading
-              )}
-            </h1>
-            {block.body && (
-              <p>
-                {block.body.split(/(FIRST 科技挑战赛)/g).map((text, i) =>
-                  i % 2 ? (
-                    <span key={i} className="competition">
-                      {text}
-                    </span>
-                  ) : (
-                    text
-                  ),
+            <div className="hero-name">
+              <div className="identity">
+                <span>FTC TEAM {site.site?.teamNumber && <b>#{site.site.teamNumber}</b>}</span>
+                {city && (
+                  <span>
+                    <MapPin size={17} aria-hidden />
+                    {city}
+                  </span>
                 )}
-              </p>
-            )}
-            <div className="row actions">
-              {block.buttons?.map((l, i) => (
-                <Target key={i} link={l} className={'btn ' + (i ? 'glass' : 'signal')}>
-                  {l.label}
-                  {i ? <ArrowRight size={21} aria-hidden /> : <ArrowUpRight aria-hidden />}
-                </Target>
-              ))}
+              </div>
+              <h1 className={pair ? 'cosmic' : extended ? 'long-title' : undefined}>
+                {pair ? (
+                  <>
+                    <NameLine word={pair[1]} /> <NameLine word={pair[2]} />
+                  </>
+                ) : extended ? (
+                  heading.split(/(?<=[a-z])(?=[A-Z])/).map((part, i) => (
+                    <Fragment key={i}>
+                      {i > 0 && <wbr />}
+                      {part}
+                    </Fragment>
+                  ))
+                ) : (
+                  heading
+                )}
+              </h1>
+            </div>
+            <div className="hero-entry">
+              {block.body && (
+                <p>
+                  {block.body.split(/(FIRST 科技挑战赛)/g).map((text, i) =>
+                    i % 2 ? (
+                      <span key={i} className="competition">
+                        {text}
+                      </span>
+                    ) : (
+                      text
+                    ),
+                  )}
+                </p>
+              )}
+              <div className="row actions">
+                {block.buttons?.map((l, i) => (
+                  <Target key={i} link={l} className={'btn ' + (i ? 'glass' : 'signal')}>
+                    {l.label}
+                    {i === 0 && <ArrowRight size={20} aria-hidden />}
+                  </Target>
+                ))}
+              </div>
             </div>
           </div>
         </div>
         {photo?.credit && <span className="credit">{photo.credit}</span>}
       </div>
-      <div className="flight wrap">
-        {dispatch}
-        <a href="#feed" className="further" aria-label="浏览下方内容">
-          <span>向下浏览</span>
-          <ArrowDown aria-hidden size={21} />
-        </a>
+      <div className="flight">
+        <div className="wrap">
+          {dispatch}
+          <a href="#feed" className="further" aria-label="浏览下方内容">
+            <span>向下浏览</span>
+            <ArrowDown aria-hidden size={21} />
+          </a>
+        </div>
       </div>
     </section>
   );

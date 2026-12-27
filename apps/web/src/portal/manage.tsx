@@ -1,6 +1,8 @@
+import { Selection } from './selection';
+import type { AccountView } from '../accounts';
 import { useDecision } from '../decision';
-import { useEffect, useState, type FormEvent } from 'react';
-import { ArrowUpRight, Check, LogOut, Plus, RefreshCw, X } from 'lucide-react';
+import { lazy, Suspense, useEffect, useState, type FormEvent } from 'react';
+import { Check, LogOut, Plus, RefreshCw, X } from 'lucide-react';
 import { request, reason, UnknownResponse, type Desk, type Letter, type Row } from './client';
 import { forms, roles, states } from './forms';
 import { kinds, pages } from './schema';
@@ -9,6 +11,7 @@ import { Modal } from '../shell';
 import { InviteLink, SignIn, readInvite } from './signin';
 import { SectionField, SectionTools, ResourceActions, sectionName } from './sectionTools';
 
+const TeamAccounts = lazy(() => import('../accounts'));
 type Result = { invite?: string; digest?: string };
 type Save = (action: string, body: unknown, after?: (r: Result) => void) => Promise<void>;
 type Panel = { desk: Desk; save: Save };
@@ -218,7 +221,7 @@ function Editor({ row, desk, save, close }: { row: Row; close: () => void } & Pa
           )}
         </>
       )}
-      <div>
+      <div className="desk-submit">
         <button className="btn ink">预览并核对</button>
       </div>
       {preview && (
@@ -279,51 +282,70 @@ function newRow(kind: string, section?: string): Row {
   const id = kind === 'home' || kind === 'navigation' ? kind : crypto.randomUUID();
   return { id, revision: 0, visible: 0, author: '', data: { id, kind, title: '', section } };
 }
+function setDeskLocation(params: Record<string, string>) {
+  const url = new URL(location.href);
+  for (const key of ['kind', 'tab', 'view', 'section', 'new', 'edit']) url.searchParams.delete(key);
+  for (const [key, value] of Object.entries(params)) url.searchParams.set(key, value);
+  history.replaceState(null, '', url);
+}
 function ContentPanel({ desk, save }: Panel) {
   const ask = useDecision();
   const query = new URLSearchParams(location.search);
   const direct = query.get('kind') === 'resource';
   const editId = direct ? query.get('edit') : null;
-  const [kind, choose] = useState(direct ? 'resource' : 'news'),
+  const initial = query.get('kind') || 'news';
+  const [kind, choose] = useState(Object.hasOwn(kinds, initial) ? initial : 'news'),
+    [visibility, limit] = useState(''),
     [edit, set] = useState<Row | undefined>(() => {
       if (editId !== null) return desk.pages.find((r) => r.id === editId && r.data.kind === 'resource');
       if (direct && query.get('new') === '1') return newRow('resource', query.get('section') || undefined);
     }),
     [filter, select] = useState('*'),
     [q, search] = useState('');
+  function switchKind(k: string) {
+    choose(k);
+    search('');
+    select('*');
+    limit('');
+    setDeskLocation({ kind: k });
+  }
   const resource = kind === 'resource';
   const rows = desk.pages.filter((r) => r.data.kind === kind);
   function close() {
     set(undefined);
-    if (editId !== null || (direct && query.get('new') === '1'))
-      history.replaceState(null, '', '/manage?kind=resource');
+    if (editId !== null || (direct && query.get('new') === '1')) setDeskLocation({ kind: 'resource' });
   }
   if (edit) return <Editor row={edit} desk={desk} save={save} close={close} />;
   const single = kind === 'home' || kind === 'navigation';
+  const queryText = q.trim().normalize('NFKC').toLowerCase();
   const visibleRows = rows.filter(
-    (r) => r.data.title.includes(q) && (!resource || filter === '*' || (r.data.section ?? '') === filter),
+    (r) =>
+      r.data.title.normalize('NFKC').toLowerCase().includes(queryText) &&
+      (!visibility || !!r.visible === (visibility === 'public')) &&
+      (!resource || filter === '*' || (r.data.section ?? '') === filter),
   );
   if (resource) visibleRows.sort((a, b) => Number(!!b.data.pinned) - Number(!!a.data.pinned));
   return (
     <div className={resource ? 'stack section-desk' : 'stack'}>
       {editId !== null && <p role="alert">找不到可编辑的共享资料，请核对链接或从列表选择。</p>}
-      <div className="row">
+      <Selection className="desk-quick desk-kinds" label="常用内容">
+        {Object.entries({
+          news: '新闻',
+          resource: '共享资料',
+          event: '活动',
+          member: '队员简介',
+          home: '首页',
+          navigation: '导航',
+        }).map(([k, label]) => (
+          <button key={k} aria-pressed={kind === k} onClick={() => switchKind(k)}>
+            {label}
+          </button>
+        ))}
+      </Selection>
+      <div className="row desk-filter">
         <label>
           内容类型
-          <select
-            value={kind}
-            onChange={(e) => {
-              choose(e.target.value);
-              search('');
-              select('*');
-              if (direct || e.target.value === 'resource')
-                history.replaceState(
-                  null,
-                  '',
-                  e.target.value === 'resource' ? '/manage?kind=resource' : '/manage',
-                );
-            }}
-          >
+          <select value={kind} onChange={(e) => switchKind(e.target.value)}>
             {Object.entries(kinds).map(([k, [v]]) => (
               <option key={k} value={k}>
                 {v}
@@ -333,22 +355,53 @@ function ContentPanel({ desk, save }: Panel) {
         </label>
         <label>
           搜索标题
-          <input value={q} onChange={(e) => search(e.target.value)} />
+          <input
+            placeholder="输入标题关键词"
+            type="search"
+            value={q}
+            onChange={(e) => search(e.target.value)}
+          />
         </label>
+        <label>
+          发布状态
+          <select value={visibility} onChange={(e) => limit(e.target.value)}>
+            <option value="">全部状态</option>
+            <option value="public">已公开</option>
+            <option value="hidden">已撤下</option>
+          </select>
+        </label>
+        {(!single || !rows.length) && (
+          <div>
+            <button
+              className="btn"
+              onClick={() => set(newRow(kind, resource && filter && filter !== '*' ? filter : undefined))}
+            >
+              <Plus size={19} aria-hidden />
+              新建{kinds[kind][0]}
+            </button>
+          </div>
+        )}
       </div>
       {resource && <SectionTools desk={desk} rows={rows} save={save} filter={filter} select={select} />}
-      {(!single || !rows.length) && (
-        <div>
+      <div className="desk-count" role="status">
+        {visibleRows.length
+          ? visibleRows.length + ' 条记录'
+          : q || visibility
+            ? '没有符合条件的记录。'
+            : resource
+              ? '这个分区还没有资料。'
+              : '此类内容尚无记录。'}
+        {(q || visibility) && (
           <button
-            className="btn"
-            onClick={() => set(newRow(kind, resource && filter && filter !== '*' ? filter : undefined))}
+            onClick={() => {
+              search('');
+              limit('');
+            }}
           >
-            <Plus size={19} aria-hidden />
-            新建{kinds[kind][0]}
+            清除筛选
           </button>
-        </div>
-      )}
-      {resource && !visibleRows.length && <p>{q ? '没有匹配的资料。' : '这个分区还没有资料。'}</p>}
+        )}
+      </div>
       {visibleRows.map((r) => (
         <div className="port-letter desk-record" key={r.id}>
           <div>
@@ -472,67 +525,212 @@ function Review({ letter: l, save, desk }: Panel & { letter: Letter }) {
     </details>
   );
 }
-function Accounts({ desk, save, busy }: Panel & { busy: boolean }) {
+function InboxPanel({ desk, save }: Panel) {
+  const [filter, find] = useState(''),
+    [state, progress] = useState(''),
+    [text, search] = useState('');
+  const letters = desk.inbox.filter(
+    (l) =>
+      (!filter || l.data.kind === filter) &&
+      (!state || l.status === state) &&
+      [l.id, l.data.contact, ...l.data.answers, l.reply]
+        .join(' ')
+        .toLowerCase()
+        .includes(text.trim().toLowerCase()),
+  );
+  return (
+    <div className="stack">
+      <div className="row desk-filter">
+        <label>
+          来信类别
+          <select value={filter} onChange={(e) => find(e.target.value)}>
+            <option value="">全部来信</option>
+            {Object.entries(forms).map(([k, [title]]) => (
+              <option key={k} value={k}>
+                {title}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label>
+          搜索来信
+          <input
+            type="search"
+            placeholder="内容、联系方式或回执号"
+            value={text}
+            onChange={(e) => search(e.target.value)}
+          />
+        </label>
+        <label>
+          处理进度
+          <select value={state} onChange={(e) => progress(e.target.value)}>
+            <option value="">全部进度</option>
+            {states.map((s) => (
+              <option key={s}>{s}</option>
+            ))}
+          </select>
+        </label>
+      </div>
+      <div className="desk-count" role="status">
+        {letters.length
+          ? letters.length + ' 封来信'
+          : desk.inbox.length
+            ? '没有符合条件的来信。'
+            : '还没有来信。'}
+        {(filter || state || text) && (
+          <button
+            onClick={() => {
+              find('');
+              progress('');
+              search('');
+            }}
+          >
+            清除筛选
+          </button>
+        )}
+      </div>
+      {letters.map((l) => (
+        <Review desk={desk} letter={l} save={save} key={l.id} />
+      ))}
+    </div>
+  );
+}
+
+const accountViews = {
+  site: '网站权限与邀请',
+  team: '队员账号',
+  invites: '邀请与恢复',
+  audit: '审计记录',
+  profile: '我的身份',
+} as const;
+type View = keyof typeof accountViews;
+function AccountPanel(props: Panel & { busy: boolean }) {
+  const initial = new URLSearchParams(location.search).get('view');
+  const [view, change] = useState<View>(
+    initial && Object.hasOwn(accountViews, initial) ? (initial as View) : 'site',
+  );
+  const [name, filter] = useState('');
+  const views = Object.keys(accountViews) as View[];
+  function go(k: View, user = '') {
+    change(k);
+    filter(user);
+    setDeskLocation({ tab: 'accounts', view: k });
+  }
+  function show(title: AccountView) {
+    go(views.find((k) => accountViews[k] === title)!);
+  }
+  if (!props.desk.workspace) return <Accounts {...props} />;
+  return (
+    <div className="stack">
+      <Selection className="desk-quick" label="账号管理栏目">
+        {views.map((k) => (
+          <button
+            key={k}
+            disabled={props.busy}
+            aria-pressed={view === k}
+            onClick={() => {
+              if (view !== k) go(k);
+            }}
+          >
+            {accountViews[k]}
+          </button>
+        ))}
+      </Selection>
+      {view === 'site' ? (
+        <Accounts {...props} initialName={name} />
+      ) : (
+        <Suspense fallback={<p role="status">正在读取队员账号…</p>}>
+          <TeamAccounts
+            embedded={{ view: accountViews[view], change: show, permissions: (user) => go('site', user) }}
+          />
+        </Suspense>
+      )}
+    </div>
+  );
+}
+function Accounts({ desk, save, busy, initialName = '' }: Panel & { busy: boolean; initialName?: string }) {
+  const [name, filter] = useState(initialName);
+  const users = desk.users.filter((u) =>
+    initialName && name === initialName
+      ? u.name === initialName
+      : u.name.toLowerCase().includes(name.trim().toLowerCase()),
+  );
   const ask = useDecision();
   const [role, set] = useState(desk.workspace ? 'member' : 'editor'),
     [issued, show] = useState<Result>();
   return (
     <div className="stack port-accounts">
-      <h2>邀请注册网站账号</h2>
-      <p>
-        {
+      <div className="site-invite" hidden={!!initialName && !!name}>
+        <h2>邀请注册网站账号</h2>
+        {desk.workspace && (
+          <p>单一身份可直接加入网站。需要多种角色或设置任期，请到「队员账号」邀请并复核。</p>
+        )}
+        <p>
           {
-            admin: '可邀请、停用和改权，管理分区、门户内容和私密来信。',
-            editor: '可直接发布和撤下门户内容，不能管理分区或置顶。',
-            inbox: '可查看联系方式、处理和答复来信。',
-            member: '可查看队内共享资料。',
-            archivist: '可管理内部队员档案与公开简介授权。',
-            publisher: '可在工作区审核和发布稿件及素材。',
-          }[role]
-        }
-      </p>
-      <div className="row">
-        <select aria-label="邀请身份" value={role} disabled={busy} onChange={(e) => set(e.target.value)}>
-          {Object.entries(roles)
-            .filter(([k]) => desk.workspace || ['admin', 'editor', 'inbox'].includes(k))
-            .map(([k, t]) => (
-              <option key={k} value={k}>
-                {t}
-              </option>
-            ))}
-        </select>
-        <button className="account-primary" disabled={busy} onClick={() => save('invite', { role }, show)}>
-          生成一次性邀请
-        </button>
-      </div>
-      <p>
-        {desk.githubOnly ? '对方用 GitHub 接受邀请。' : '对方用用户名和密码注册。'}链接 24
-        小时内仅可使用一次，请在离开本页或生成下一条前复制并私发。
-      </p>
-      {[...desk.invites]
-        .sort((a, b) => Number(b.digest === issued?.digest) - Number(a.digest === issued?.digest))
-        .map((i) => (
-          <div className="account-invite" key={i.digest}>
-            <div className="split">
-              <strong>
-                {roles[i.role]} · {new Date(i.expiry).toLocaleString()} 到期
-              </strong>
-              <button
-                disabled={busy}
-                onClick={() =>
-                  save('cancel', { id: i.digest }, () => {
-                    if (issued?.digest === i.digest) show(undefined);
-                  })
-                }
-              >
-                撤销邀请
-              </button>
+            {
+              admin: '可邀请、停用和改权，管理分区、门户内容和私密来信。',
+              editor: '可直接发布和撤下门户内容，不能管理分区或置顶。',
+              inbox: '可查看联系方式、处理和答复来信。',
+              member: '可查看队内共享资料。',
+              archivist: '可管理内部队员档案与公开简介授权。',
+              publisher: '可在工作区审核和发布稿件及素材。',
+            }[role]
+          }
+        </p>
+        <div className="row">
+          <select aria-label="邀请身份" value={role} disabled={busy} onChange={(e) => set(e.target.value)}>
+            {Object.entries(roles)
+              .filter(([k]) => desk.workspace || ['admin', 'editor', 'inbox'].includes(k))
+              .map(([k, t]) => (
+                <option key={k} value={k}>
+                  {t}
+                </option>
+              ))}
+          </select>
+          <button className="account-primary" disabled={busy} onClick={() => save('invite', { role }, show)}>
+            生成一次性邀请
+          </button>
+        </div>
+        <p>
+          {desk.githubOnly ? '对方用 GitHub 接受邀请。' : '对方用用户名和密码注册。'}链接 24
+          小时内仅可使用一次，请在离开本页或生成下一条前复制并私发。
+        </p>
+        {[...desk.invites]
+          .sort((a, b) => Number(b.digest === issued?.digest) - Number(a.digest === issued?.digest))
+          .map((i) => (
+            <div className="account-invite" key={i.digest}>
+              <div className="split">
+                <strong>
+                  {roles[i.role]} · {new Date(i.expiry).toLocaleString()} 到期
+                </strong>
+                <button
+                  disabled={busy}
+                  onClick={() =>
+                    save('cancel', { id: i.digest }, () => {
+                      if (issued?.digest === i.digest) show(undefined);
+                    })
+                  }
+                >
+                  撤销邀请
+                </button>
+              </div>
+              {issued?.digest === i.digest && issued.invite && <InviteLink code={issued.invite} />}
             </div>
-            {issued?.digest === i.digest && issued.invite && <InviteLink code={issued.invite} />}
-          </div>
-        ))}
-      <h2>账号权限</h2>
-      {desk.users.map((u) => (
+          ))}
+      </div>
+      <div className="split">
+        <h2>账号权限 · {users.length}</h2>
+        <input
+          type="search"
+          aria-label="搜索网站账号"
+          placeholder="搜索网站账号"
+          value={name}
+          onChange={(e) => filter(e.target.value)}
+        />
+        {name && <button onClick={() => filter('')}>显示全部</button>}
+      </div>
+      {!users.length && <p role="status">未找到匹配的账号。</p>}
+      {users.map((u) => (
         <div className="split" key={u.name}>
           <strong>{u.name}</strong>
           <select
@@ -584,8 +782,10 @@ export default function Manage({ github = false }: { github?: boolean }) {
     [status, notify] = useState(''),
     [needsRefresh, mark] = useState(false),
     [pendingInvite, retain] = useState<string>(),
-    [tab, select] = useState(''),
-    [filter, find] = useState('');
+    [tab, select] = useState(() => {
+      const key = new URLSearchParams(location.search).get('tab');
+      return key === 'accounts' ? '账号与邀请' : key === 'inbox' ? '收件箱' : '';
+    });
   useEffect(() => {
     if (github)
       void request<Desk>('desk')
@@ -665,76 +865,50 @@ export default function Manage({ github = false }: { github?: boolean }) {
               <LogOut size={18} aria-hidden /> 退出登录
             </button>
           </div>
-          <div className="desk-tools">
-            {!!tabs.length && (
-              <div className="desk-sections" role="group" aria-label="管理栏目">
-                {tabs.map((t) => (
-                  <button
-                    aria-pressed={active === t}
-                    className={'btn ' + (active === t ? 'ink' : 'outline')}
-                    key={t}
-                    onClick={() => {
-                      select(t);
-                      if (!needsRefresh) warn('');
-                      notify('');
-                    }}
-                  >
-                    {t}
-                  </button>
-                ))}
+          <div className="fd-admin">
+            <Selection className="race-tabs" label="管理栏目">
+              {tabs.map((t) => (
+                <button
+                  key={t}
+                  disabled={busy}
+                  aria-pressed={t === active}
+                  onClick={() => {
+                    if (t === active) return;
+                    select(t);
+                    setDeskLocation(
+                      t === '收件箱' ? { tab: 'inbox' } : t === '账号与邀请' ? { tab: 'accounts' } : {},
+                    );
+                    if (!needsRefresh) warn('');
+                    notify('');
+                  }}
+                >
+                  {t}
+                </button>
+              ))}
+            </Selection>
+            {desk.workspace && (
+              <div className="fd-steps">
+                {desk.user.role !== 'inbox' && <a href="/work/resources?team=1">队内资料 ↗</a>}
+                {['admin', 'editor', 'publisher'].includes(desk.user.role) && (
+                  <a href="/work/studio">稿件与审核 ↗</a>
+                )}
+                {['admin', 'archivist'].includes(desk.user.role) && (
+                  <a href="/work/archive">内部队员档案 ↗</a>
+                )}
+                {desk.user.role !== 'admin' && <a href="/work/accounts">我的身份 ↗</a>}
+                {github && desk.user.role !== 'admin' && <a href="/manage?account">账号详情 ↗</a>}
               </div>
             )}
-            <div className="desk-shortcuts">
-              {desk.workspace && desk.user.role !== 'inbox' && (
-                <>
-                  <a className="btn" href="/work/resources?team=1">
-                    队内资料 <ArrowUpRight size={18} aria-hidden />
-                  </a>
-                  {['admin', 'editor', 'publisher'].includes(desk.user.role) && (
-                    <a className="btn ink" href="/work/studio">
-                      稿件与审核 <ArrowUpRight size={18} aria-hidden />
-                    </a>
-                  )}
-                  {['admin', 'archivist'].includes(desk.user.role) && (
-                    <a className="btn ink" href="/work/archive">
-                      内部队员档案 <ArrowUpRight size={18} aria-hidden />
-                    </a>
-                  )}
-                  <a className="btn outline" href="/work/accounts">
-                    {desk.user.role === 'admin' ? '高级账号管理' : '我的身份'}{' '}
-                    <ArrowUpRight size={18} aria-hidden />
-                  </a>
-                </>
-              )}
-              {tabs.includes('内容管理') && (
-                <a className="btn outline" href="/manage?kind=resource">
-                  资料管理 <ArrowUpRight size={18} aria-hidden />
-                </a>
+            <div className="desk-main">
+              {!active ? null : active === '内容管理' ? (
+                <ContentPanel desk={desk} save={save} />
+              ) : active === '收件箱' ? (
+                <InboxPanel desk={desk} save={save} />
+              ) : (
+                <AccountPanel desk={desk} save={save} busy={busy} />
               )}
             </div>
           </div>
-          {!active ? null : active === '内容管理' ? (
-            <ContentPanel desk={desk} save={save} />
-          ) : active === '收件箱' ? (
-            <>
-              <select aria-label="来信类别" onChange={(e) => find(e.target.value)}>
-                <option value="">全部来信</option>
-                {Object.entries(forms).map(([k, [title]]) => (
-                  <option key={k} value={k}>
-                    {title}
-                  </option>
-                ))}
-              </select>
-              {!desk.inbox.length && <p>还没有来信。</p>}
-              {desk.inbox
-                .filter((l) => !filter || l.data.kind === filter)
-                .map((l) => (
-                  <Review desk={desk} letter={l} save={save} key={l.id} />
-                ))}
-            </>
-          ) : (
-            <Accounts desk={desk} save={save} busy={busy} />
-          )}
         </>
       ) : github ? (
         <p role="status">{failure || '正在读取管理权限…'}</p>

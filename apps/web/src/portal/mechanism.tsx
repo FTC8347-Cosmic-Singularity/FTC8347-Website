@@ -52,7 +52,7 @@ export function MechanismSketch({ stage }: { stage: string }) {
   return (
     <figure className="mechanism">
       <svg viewBox="0 0 440 160" aria-hidden fill="none" strokeLinejoin="round">
-        <g stroke="#dbe1ea" strokeWidth={4}>
+        <g stroke="#24272e" strokeWidth={4}>
           {stage === 'intake' ? (
             <>
               <path d="M56 38 181 58 H400 M62 149 183 100 H400" />
@@ -81,14 +81,14 @@ export function MechanismSketch({ stage }: { stage: string }) {
           )}
         </g>
         <g transform={`translate(${x} ${y})`}>
-          <path stroke="var(--lit)" d={path} strokeDasharray="6 5" strokeWidth={2.5} />
-          <circle r={15} fill="var(--fire)" stroke="#ff8c75" strokeWidth={2}>
+          <path stroke="var(--panel-accent)" d={path} strokeDasharray="6 5" strokeWidth={2.5} />
+          <circle r={15} fill="var(--fire)" stroke="var(--panel-accent)" strokeWidth={2}>
             {!reduced && (
               <animateMotion ref={animation} begin="indefinite" dur="1.45s" fill="freeze" path={path} />
             )}
           </circle>
         </g>
-        <path d={`M${ex - 7} ${ey - 6}l8 6-8 6`} stroke="white" strokeWidth={2.5} />
+        <path d={`M${ex - 7} ${ey - 6}l8 6-8 6`} stroke="var(--paper)" strokeWidth={2.5} />
       </svg>
       <figcaption>
         <strong>原理示意</strong>

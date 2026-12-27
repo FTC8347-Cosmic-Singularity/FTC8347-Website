@@ -1,10 +1,11 @@
+import { Selection } from './selection';
 import { MechanismSketch } from './mechanism';
-import { DownloadAction } from './transfers';
+import { CopyLink, useCopyReceipt, DownloadAction } from './transfers';
 import { saveFile } from './downloads';
 import { geometry, serializeDxf, type Geometry } from './beltGeometry';
 import beltGeometrySource from './beltGeometry.ts?raw';
 import { useEffect, useState, useRef, type PointerEvent as ReactPointer } from 'react';
-import { ArrowUpRight, Check, Pause, Play, RotateCcw } from 'lucide-react';
+import { ArrowDown, ArrowRight, ArrowUpRight, Check, Pause, Play, RotateCcw } from 'lucide-react';
 import type { Entry, PageProps } from './model';
 import './engineering.css';
 
@@ -71,7 +72,7 @@ function Missing({ section }: { section: 'seasons' | 'tool' }) {
 
 function Results({ results, season, events }: { results: Entry[]; season: Entry; events: Entry[] }) {
   return (
-    <section className="piece">
+    <section className="piece season-section" id="season-results">
       <div className="split">
         <h2>赛事与成绩</h2>
         {publicUrl(season.extra) && (
@@ -208,7 +209,7 @@ function Comparison({
   return (
     <>
       {groups.size > 0 && (
-        <div className="eng-stages" role="group" aria-label="选择对比机构">
+        <Selection className="eng-stages" label="选择对比机构">
           {[...groups].map(([key, label]) => (
             <button key={key} type="button" aria-pressed={active === key} onClick={() => choose(key)}>
               <StageIcon stage={key} />
@@ -216,83 +217,91 @@ function Comparison({
               {stages.get(key)?.label}
             </button>
           ))}
-        </div>
+        </Selection>
       )}
-      <div className="eng-scroll" tabIndex={robots.length > 2 ? 0 : undefined}>
-        <table
-          className="eng-table"
-          aria-label={(groups.get(active) || '机器人') + ' · 版本对比'}
-          style={{ minWidth: robots.length * 8 + 'rem' }}
-        >
-          <thead>
-            <tr>
-              {robots.map((robot) => (
-                <th scope="col" key={robot.id}>
-                  {robot.title}
-                </th>
-              ))}
-            </tr>
-          </thead>
-          <tbody>
-            {hasOverview && (
+      {!recorded && !hasOverview ? (
+        <div className="version-list" aria-label="机器人版本">
+          {robots.map((robot) => (
+            <strong key={robot.id}>{robot.title}</strong>
+          ))}
+        </div>
+      ) : (
+        <div className="eng-scroll" tabIndex={robots.length > 2 ? 0 : undefined}>
+          <table
+            className="eng-table"
+            aria-label={(groups.get(active) || '机器人') + ' · 版本对比'}
+            style={{ minWidth: robots.length * 8 + 'rem' }}
+          >
+            <thead>
               <tr>
                 {robots.map((robot) => (
-                  <td key={robot.id}>
-                    <Photo entry={robot} />
-                    {robot.body && <p>{robot.body}</p>}
-                    {robot.extra && <p>{robot.extra}</p>}
-                    {!!robot.tags?.length && (
-                      <ul>
-                        {robot.tags.map((tag, i) => (
-                          <li key={i}>{tag}</li>
-                        ))}
-                      </ul>
-                    )}
-                  </td>
+                  <th scope="col" key={robot.id}>
+                    {robot.title}
+                  </th>
                 ))}
               </tr>
-            )}
-            {parts.some((part) => publicUrl(part?.image)) && (
-              <tr>
-                {robots.map((robot, i) => (
-                  <td key={robot.id}>
-                    {parts[i] && publicUrl(parts[i]?.image) ? <Photo entry={parts[i]} /> : '暂无机构图片'}
-                  </td>
-                ))}
-              </tr>
-            )}
-            {recorded &&
-              (['body', 'extra'] as const).map((field) => (
-                <tr key={field}>
-                  {robots.map((robot, i) => (
+            </thead>
+            <tbody>
+              {hasOverview && (
+                <tr>
+                  {robots.map((robot) => (
                     <td key={robot.id}>
-                      <strong>{field === 'body' ? '改动理由' : '测试结果'}</strong>
-                      <p>{parts[i]?.[field] || '尚未公开'}</p>
+                      <Photo entry={robot} />
+                      {robot.body && <p>{robot.body}</p>}
+                      {robot.extra && <p>{robot.extra}</p>}
+                      {!!robot.tags?.length && (
+                        <ul>
+                          {robot.tags.map((tag, i) => (
+                            <li key={i}>{tag}</li>
+                          ))}
+                        </ul>
+                      )}
                     </td>
                   ))}
                 </tr>
-              ))}
-            {parts.some((part) => publicUrl(part?.url)) && (
-              <tr>
-                {robots.map((robot, i) => (
-                  <td key={robot.id}>
-                    {publicUrl(parts[i]?.url) && (
-                      <a className="eng-link" href={publicUrl(parts[i]?.url)}>
-                        查看机构记录 <ArrowUpRight size={18} />
-                      </a>
-                    )}
-                  </td>
+              )}
+              {parts.some((part) => publicUrl(part?.image)) && (
+                <tr>
+                  {robots.map((robot, i) => (
+                    <td key={robot.id}>
+                      {parts[i] && publicUrl(parts[i]?.image) ? <Photo entry={parts[i]} /> : '暂无机构图片'}
+                    </td>
+                  ))}
+                </tr>
+              )}
+              {recorded &&
+                (['body', 'extra'] as const).map((field) => (
+                  <tr key={field}>
+                    {robots.map((robot, i) => (
+                      <td key={robot.id}>
+                        <strong>{field === 'body' ? '改动理由' : '测试结果'}</strong>
+                        <p>{parts[i]?.[field] || '尚未公开'}</p>
+                      </td>
+                    ))}
+                  </tr>
                 ))}
-              </tr>
-            )}
-          </tbody>
-        </table>
-      </div>
+              {parts.some((part) => publicUrl(part?.url)) && (
+                <tr>
+                  {robots.map((robot, i) => (
+                    <td key={robot.id}>
+                      {publicUrl(parts[i]?.url) && (
+                        <a className="eng-link" href={publicUrl(parts[i]?.url)}>
+                          查看机构记录 <ArrowUpRight size={18} />
+                        </a>
+                      )}
+                    </td>
+                  ))}
+                </tr>
+              )}
+            </tbody>
+          </table>
+        </div>
+      )}
       {active && !recorded && (
         <div className="eng-guide">
           {stage && <MechanismSketch key={active} stage={active} />}
           <div className="eng-question" role="status">
-            <strong>
+            <strong key={active}>
               {groups.get(active)}
               {stage ? ' · ' + stage.label : ''}
             </strong>
@@ -326,46 +335,109 @@ export function Seasons({ items, slug }: PageProps) {
   );
   const docs = [season, ...robots].filter((item) => publicUrl(item.url));
   const results = items.filter((item) => item.kind === 'result' && item.related === season.id);
+  const events = items.filter((item) => item.kind === 'event' && item.related === season.id);
+  const hasResults = results.length > 0 || Boolean(publicUrl(season.extra));
+  const notes = robots.some((robot) => robot.id === 'orion-v1')
+    ? items.find((item) => item.kind === 'resource' && item.id === 'feishu-engineering-notes')
+    : undefined;
+  const seasonImage = publicUrl(season.image);
+  const robotWithImage = robots.find((robot) => publicUrl(robot.image));
+  const imageEntry = seasonImage ? season : robotWithImage;
+  const officialAwards = results.filter(
+    (item) =>
+      item.body &&
+      /^https:\/\/ftc-events\.firstinspires\.org\/\d{4}\/awards(?:[?#]|$)/.test(item.extra ?? ''),
+  );
   return (
-    <div className="eng">
-      <ArchiveLinks items={seasons} selected={season} />
-      <section className="piece">
-        <div className="split">
-          <h2>
-            <a href={'/seasons/' + encodeURIComponent(season.id)}>{season.title}</a>
-          </h2>
-          {season.date && <strong>{season.date}</strong>}
-        </div>
-        <Photo entry={season} />
-        {season.body && <p className="copy">{season.body}</p>}
-        {robots.length > 0 && (
-          <Comparison key={slug || season.id} robots={robots} mechanisms={mechanisms} initial={requested} />
+    <div className="eng fd-seasons">
+      <nav aria-label="赛季">
+        {seasons.map((s) => (
+          <a
+            key={s.id}
+            href={'/seasons/' + encodeURIComponent(s.id)}
+            aria-current={s === season ? 'page' : undefined}
+          >
+            <b>{s.category}</b> {s.title}
+          </a>
+        ))}
+      </nav>
+      <article>
+        <header className={robots.length ? 'season-story' : 'season-story season-story-results'}>
+          <div className="season-story-copy">
+            {(season.category || season.date) && (
+              <p className="season-year">{season.category || season.date}</p>
+            )}
+            <h2>{season.title}</h2>
+            {season.category && season.date && season.date !== season.category && <p>{season.date}</p>}
+            {!!robots.length && (
+              <p className="season-robots">{robots.map((robot) => robot.title).join(' · ')}</p>
+            )}
+            {season.body ? (
+              <p className="season-description">{season.body}</p>
+            ) : notes ? (
+              <p className="season-description">ORION I 用同一条球路收集、传送和发射花粉球。</p>
+            ) : null}
+            <div className="season-story-links">
+              {robots.length > 0 && (
+                <a href="#season-comparison">
+                  机构对照 <ArrowRight size={19} aria-hidden />
+                </a>
+              )}
+              {hasResults && (
+                <a href="#season-results">
+                  赛事与成绩 <ArrowRight size={19} aria-hidden />
+                </a>
+              )}
+              <a href="/matches">
+                官方赛事中心 <ArrowUpRight size={18} aria-hidden />
+              </a>
+            </div>
+          </div>
+          {imageEntry ? (
+            <figure className="season-subject">
+              <Photo entry={imageEntry} />
+              {imageEntry !== season && <figcaption>{imageEntry.title}</figcaption>}
+            </figure>
+          ) : notes ? (
+            <figure className="season-subject">
+              <a
+                href={'/resources/' + encodeURIComponent(notes.id)}
+                className="season-archive-photo"
+                aria-label="阅读 ORION I 整车机械设计工程笔记"
+              >
+                <img
+                  src="/mech/orion-i.webp"
+                  alt="ORION I 整车实物，带蓝色支臂和白色取球铲"
+                  width={1324}
+                  height={907}
+                />
+              </a>
+              <figcaption>ORION I 整车实拍 · 工程笔记</figcaption>
+            </figure>
+          ) : officialAwards.length > 0 ? (
+            <p className="season-award-summary">
+              <strong>{officialAwards.length}</strong>
+              <span>项 FIRST 获奖记录</span>
+            </p>
+          ) : null}
+        </header>
+        {!!robots.length && (
+          <section className="season-section season-compare" id="season-comparison">
+            <h3>机构对照</h3>
+            <Comparison key={season.id} robots={robots} mechanisms={mechanisms} initial={requested} />
+          </section>
         )}
-      </section>
-      {(results.length > 0 || publicUrl(season.extra)) && (
-        <Results
-          results={results}
-          season={season}
-          events={items.filter((item) => item.kind === 'event' && item.related === season.id)}
-        />
-      )}
-      <section className="piece">
-        <h2>工程文档</h2>
-        {!docs.length && <p className="copy">本赛季的工程文档尚未公开。</p>}
-        <div className="row">
-          {docs.map((doc) => (
-            <a key={doc.id} className="btn ink" href={publicUrl(doc.url)}>
-              {doc === season ? '查看完整工程文档' : doc.title + ' 工程文档'} <ArrowUpRight />
+        {hasResults && <Results results={results} season={season} events={events} />}
+        <div className="fd-steps">
+          {docs.map((d) => (
+            <a key={d.id} href={publicUrl(d.url)}>
+              {d.title} 工程文档 ↗
             </a>
           ))}
-          <a className="btn outline" href="/resources">
-            浏览公开资料
-          </a>
-          <a className="btn outline" href={'/community/question?ref=' + encodeURIComponent(season.id)}>
-            向战队提问
-          </a>
+          <a href="/resources">浏览公开资料 ↗</a>
+          <a href={'/community/question?ref=' + encodeURIComponent(season.id)}>向战队提问 ↗</a>
         </div>
-      </section>
+      </article>
     </div>
   );
 }
@@ -531,7 +603,7 @@ function Drawing({ shape, step, move }: { shape: Geometry; step: number; move: (
   const { a, b, distance, inner, outer, middle } = shape;
   return (
     <svg viewBox={[-(376 - distance) / 2, -72, 376, 144].join(' ')} role="group" aria-label="皮筋几何预览">
-      <path d={'M -70 0 H ' + (distance + 70)} stroke="#c7d3df" strokeDasharray="8 3 2 3" strokeWidth=".6" />
+      <path d={'M -70 0 H ' + (distance + 70)} stroke="#68656b" strokeDasharray="8 3 2 3" strokeWidth=".6" />
       {[
         [0, a],
         [distance, b],
@@ -544,8 +616,8 @@ function Drawing({ shape, step, move }: { shape: Geometry; step: number; move: (
         </g>
       ))}
       {step === 1 && (
-        <g fill="var(--fire)" stroke="var(--fire)">
-          <path d={inner.lines} strokeWidth="1.7" />
+        <g className="belt-tangents" fill="var(--panel-accent)" stroke="var(--panel-accent)">
+          <path pathLength="1" d={inner.lines} strokeWidth="1.7" />
           {[-1, 1].map((sign) => (
             <g key={sign}>
               <circle cx={inner.x} cy={sign * inner.y} r="2.5" />
@@ -559,11 +631,11 @@ function Drawing({ shape, step, move }: { shape: Geometry; step: number; move: (
           <path
             d={outer.path + ' ' + inner.path}
             fillRule="evenodd"
-            fill="var(--fire)"
-            stroke="var(--fire)"
+            fill="var(--panel-accent)"
+            stroke="var(--panel-accent)"
             strokeWidth=".2"
           />
-          <path d={middle.path} fill="none" stroke="#1a1010" strokeWidth=".55" strokeDasharray="4 3" />
+          <path d={middle.path} fill="none" stroke="#fff0e7" strokeWidth=".55" strokeDasharray="4 3" />
         </>
       )}
       <Shaft value={distance} change={move} />
@@ -572,9 +644,20 @@ function Drawing({ shape, step, move }: { shape: Geometry; step: number; move: (
 }
 
 function BandPreview({ intro }: { intro?: string }) {
-  const [params, setParams] = useState(sample);
+  const [params, setParams] = useState(() => {
+    const query = new URLSearchParams(location.search);
+    const sizes = { ...sample };
+    for (const [key, , min, max] of fields) {
+      const value = Number(query.get(key));
+      if (Number.isInteger(value) && value >= min && value <= max) sizes[key] = value;
+    }
+    return sizes;
+  });
   const [step, setStep] = useState(2);
   const [playing, setPlaying] = useState(false);
+  const clipboard = useCopyReceipt();
+  const link = new URLSearchParams();
+  for (const [key] of fields) link.set(key, String(params[key]));
   useEffect(() => {
     if (!playing) return;
     const timer = window.setTimeout(() => {
@@ -604,7 +687,10 @@ function BandPreview({ intro }: { intro?: string }) {
           {playing ? '暂停操作演示' : step === 1 ? '继续操作演示' : '播放操作演示'}
         </button>
       </div>
-      <div className="eng-workbench">
+      <a className="belt-dimensions-link" href="#belt-dimensions">
+        调整尺寸 <ArrowDown size={17} aria-hidden />
+      </a>
+      <div className="eng-workbench" data-station="belt">
         <div className="eng-drawing">
           <div className="eng-readout">
             <strong>中心线长度</strong>
@@ -638,7 +724,7 @@ function BandPreview({ intro }: { intro?: string }) {
           </fieldset>
           <p role="status">{steps[step][1]}</p>
         </div>
-        <div className="eng-controls">
+        <div className="eng-controls" id="belt-dimensions" tabIndex={-1}>
           <div className="row">
             <h3>尺寸参数</h3>
             <button
@@ -672,6 +758,15 @@ function BandPreview({ intro }: { intro?: string }) {
             filename="皮筋轮廓 DXF"
             generate={() => saveFile('rubber-band-mm.dxf', serializeDxf(shape))}
           />
+          <div className="belt-share">
+            <CopyLink
+              clipboard={clipboard}
+              id="dimensions"
+              title="当前尺寸"
+              caption="复制尺寸链接"
+              href={'/tool/rubber-band?' + link}
+            />
+          </div>
         </div>
       </div>
     </>
@@ -684,79 +779,57 @@ export function Tool({ items, slug }: PageProps) {
   const tool = slug ? tools.find((item) => item.id === slug) : tools[0];
   if (!tool) return <Missing section="tool" />;
   const url = publicUrl(tool.url);
-  if (tool.id !== 'rubber-band')
-    return (
-      <div className="eng">
-        <ArchiveLinks items={tools} selected={tool} />
-        <section className="piece stack">
-          <h2>{tool.title}</h2>
-          <Photo entry={tool} />
-          <p className="copy">{tool.body}</p>
-          <div className="row">
-            {url && (
-              <a href={url} className="btn ink">
-                打开工具 <ArrowUpRight />
-              </a>
-            )}
-            <a className="btn outline" href={'/community/feedback?ref=' + tool.id}>
-              反馈问题
-            </a>
-          </div>
-        </section>
-      </div>
-    );
   return (
-    <div className="eng">
+    <div className="eng fd-tool">
       <ArchiveLinks items={tools} selected={tool} />
-      <section className="piece">
+      <div className="fd-season-name">
         <h2>{tool.title}</h2>
-        <Photo entry={tool} />
-        <BandPreview key={tool.id} intro={tool.body} />
-        <p className="eng-note">
-          <strong>中心线长度</strong>按两轮外切路径计算，未计入拉伸和预紧量。
-        </p>
-      </section>
-      <section className="piece">
-        <h2>在 Onshape 中使用</h2>
-        <p className="copy">
-          下载 DXF 后，在 Onshape 草图中插入文件，单位选毫米。导入的两条闭合轮廓之间就是皮筋截面。
-        </p>
-        {items.some((item) => item.kind === 'resource' && item.id === 'open-belt-fs') && (
-          <div className="row eng-note">
-            <a className="btn ink" href="/resources/open-belt-fs">
-              FeatureScript 安装与使用
-            </a>
-            <DownloadAction
-              className="btn outline"
-              href="/8347-belt.fs"
-              filename="8347-belt.fs"
-              caption="下载 .fs 源码"
-            />
+        <a href={'/community/feedback?ref=' + encodeURIComponent(tool.id)}>反馈问题 ↗</a>
+      </div>
+      <Photo entry={tool} />
+      {tool.id === 'rubber-band' ? (
+        <>
+          <BandPreview key={tool.id} intro={tool.body} />
+          <div className="fd-method">
+            <h3>在 Onshape 中使用</h3>
+            <div>
+              <p>
+                中心线按两轮外切路径计算，未计入拉伸和预紧量。将 DXF 插入 Onshape
+                草图，单位选毫米，两条闭合轮廓之间为皮筋截面。
+              </p>
+              <div className="fd-steps">
+                {items.some((i) => i.id === 'open-belt-fs') && (
+                  <>
+                    <a href="/resources/open-belt-fs">FeatureScript 安装与使用 ↗</a>
+                    <DownloadAction
+                      className="btn outline"
+                      href="/8347-belt.fs"
+                      filename="8347-belt.fs"
+                      caption="下载 .fs 源码"
+                    />
+                  </>
+                )}
+                <DownloadAction
+                  className="btn outline"
+                  filename="beltGeometry.ts"
+                  caption="下载网页几何源码"
+                  generate={() => saveFile('beltGeometry.ts', beltGeometrySource)}
+                />
+                {items.some((i) => i.id === 'belt-dxf-guide') && (
+                  <a href="/resources/belt-dxf-guide">查看导入步骤 ↗</a>
+                )}
+              </div>
+            </div>
           </div>
-        )}
-        <div className="row">
-          {url ? (
-            <a className="btn ink" href={url}>
-              在 Onshape 中打开 <ArrowUpRight size={20} />
-            </a>
-          ) : (
-            items.some((item) => item.kind === 'resource' && item.id === 'belt-dxf-guide') && (
-              <a className="btn ink" href="/resources/belt-dxf-guide">
-                查看导入步骤 <ArrowUpRight size={20} aria-hidden />
-              </a>
-            )
-          )}
-          <DownloadAction
-            className="btn outline"
-            filename="beltGeometry.ts"
-            caption="下载网页几何源码"
-            generate={() => saveFile('beltGeometry.ts', beltGeometrySource)}
-          />
-          <a className="btn outline" href={'/community/feedback?ref=' + encodeURIComponent(tool.id)}>
-            反馈问题
-          </a>
-        </div>
-      </section>
+        </>
+      ) : (
+        <p>{tool.body}</p>
+      )}
+      {url && (
+        <a className="btn" href={url}>
+          {tool.id === 'rubber-band' ? '在 Onshape 中打开' : '打开工具'} ↗
+        </a>
+      )}
     </div>
   );
 }

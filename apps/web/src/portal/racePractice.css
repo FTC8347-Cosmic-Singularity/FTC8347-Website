@@ -1,0 +1,471 @@
+.practice-work {
+  display: grid;
+  grid-template-columns: minmax(0, 1.65fr) minmax(235px, 1fr);
+  gap: 16px;
+  margin-block: 16px;
+  align-items: start;
+}
+.practice-side {
+  min-width: 0;
+  display: grid;
+  gap: 12px;
+}
+.practice-modes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.practice-official,
+.practice-journal {
+  margin-top: 14px;
+}
+.practice-official-head,
+.practice-official-card > header {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+}
+.practice-official-head > div {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+}
+.practice-official-note {
+  margin: 8px 0 12px;
+}
+.practice-jumps {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+}
+.practice-official-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+.practice-official-card {
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+  min-width: 0;
+  padding: clamp(10px, 1.8vw, 18px);
+  gap: 10px;
+  border: 1px solid var(--race-line);
+  background: #1a212c;
+  scroll-margin-top: 90px;
+}
+.practice-official-card[data-home-team] {
+  border-color: #c77366;
+  border-inline-start: 5px solid var(--race-hot);
+  background: #282229;
+}
+.practice-home-mark {
+  display: inline-block;
+  margin-inline-start: 8px;
+  padding: 1px 5px;
+  border: 1px solid #c77366;
+  color: #ffc7bc;
+  background: #422823;
+  font-size: 0.875rem;
+}
+.practice-official-lineup [data-home-team] {
+  background: #33445a;
+  outline: 1px solid #718cab;
+  padding-inline: 3px;
+}
+.practice-official-card h4 {
+  margin: 0;
+  font-size: 1.15rem;
+}
+.practice-official-lineup {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 7px;
+}
+.practice-official-lineup > div {
+  --practice-side-color: #ff9a91;
+  border-top: 2px solid var(--practice-side-color);
+  background: #281d22;
+  padding: 6px 9px;
+  overflow-wrap: anywhere;
+}
+.practice-official-lineup [data-side='blue'] {
+  --practice-side-color: #a4cbff;
+  background: #182738;
+}
+.practice-official-lineup :is(strong, b) {
+  color: var(--practice-side-color);
+}
+.practice-official-lineup ul {
+  display: grid;
+  gap: 2px;
+  list-style: none;
+  margin: 4px 0 0;
+  padding: 0;
+}
+.practice-official-result {
+  display: grid;
+  align-content: start;
+  gap: 6px;
+  min-width: 0;
+}
+.practice-official-result p {
+  margin: 0;
+}
+.practice-final-score {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 12px;
+  padding: 8px 10px;
+  border-inline-start: 3px solid #fbd7a6;
+  background: #312820;
+}
+.practice-final-score .practice-scoreline {
+  font-size: 1.3rem;
+}
+.practice-result-source {
+  font-size: 0.87rem;
+  color: var(--race-muted);
+}
+.practice-score-editor {
+  display: grid;
+  gap: 8px;
+  padding: 10px;
+  border: 1px solid var(--race-line);
+  background: var(--race-plate);
+}
+.practice-score-editor p,
+.practice-score-actions > span {
+  color: var(--race-muted);
+}
+.practice-score-inputs {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+.practice-score-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+}
+.practice-rankings {
+  scroll-margin-top: 90px;
+  margin-top: 20px;
+}
+.practice-qualification-rp small {
+  display: block;
+}
+.practice-order {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  white-space: nowrap;
+}
+.practice-rank-note {
+  margin: 6px 0;
+}
+.practice-rank-scroll {
+  max-height: 34rem;
+  overflow: auto;
+  margin-top: 10px;
+  border: 1px solid var(--race-line);
+}
+.practice-rankings table {
+  width: 100%;
+  table-layout: fixed;
+  border-collapse: separate;
+  border-spacing: 0;
+  text-align: left;
+  font-variant-numeric: tabular-nums;
+}
+.practice-rankings th,
+.practice-rankings td {
+  padding: 8px clamp(4px, 1.4vw, 16px);
+  border-bottom: 1px solid var(--race-line);
+  overflow-wrap: anywhere;
+}
+.practice-rankings thead th {
+  position: sticky;
+  z-index: 1;
+  top: 0;
+  background: #151b25;
+}
+.practice-rankings th:first-child {
+  width: 34%;
+}
+.practice-rankings tbody tr {
+  background: #1a212c;
+}
+.practice-rankings tbody tr[data-home-team] {
+  background: #3a2828;
+  scroll-margin-top: 60px;
+}
+.practice-rankings tbody tr[data-home-team] th {
+  box-shadow: inset 4px 0 var(--race-hot);
+}
+.practice-rankings :is(th, td) span {
+  display: block;
+  color: var(--race-muted);
+  font-size: 0.875rem;
+}
+.practice-rankings td strong {
+  color: #a4cbff;
+  font-size: 1.125rem;
+}
+.practice-rankings td:last-child strong {
+  color: var(--race-fg);
+}
+.practice
+  :is(.race-section-title, .practice-form-title, .practice-history header, .practice-analysis header) {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+}
+.practice :is(.race-section-title button, .practice-swap) {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+.practice :is(.practice-form, .practice-history, .practice-analysis) {
+  min-width: 0;
+  border: 1px solid var(--race-line);
+  background: #191f28;
+  padding: clamp(12px, 2vw, 21px);
+}
+.practice-form-title > span {
+  color: var(--race-muted);
+  overflow-wrap: anywhere;
+}
+.practice-fields {
+  min-inline-size: 0;
+  border: 0;
+  padding: 0;
+  margin: 12px 0 0;
+}
+.practice-fields legend {
+  font-size: 1rem;
+}
+.practice :is(.practice-date, .practice-note) {
+  display: grid;
+  gap: 5px;
+}
+.practice-date {
+  justify-items: start;
+}
+.practice-note {
+  margin-top: 12px;
+}
+.practice :is(input, textarea, select) {
+  min-width: 0;
+  width: 100%;
+  padding: 8px 10px;
+  border: 1px solid var(--race-line);
+  border-radius: 0;
+  color: inherit;
+  background: #131820;
+  color-scheme: dark;
+  font: inherit;
+}
+.practice input[type='date'] {
+  width: auto;
+  max-width: 100%;
+}
+.practice textarea {
+  min-height: 3.5em;
+  resize: vertical;
+}
+.practice-inputs {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+.practice-preview {
+  display: grid;
+  gap: 10px;
+  margin-block: 14px;
+}
+.practice-preview:empty {
+  display: none;
+}
+.practice-preview h4 {
+  margin-block: 0 6px;
+}
+.practice-preview p,
+.practice-analysis p,
+.practice-history p {
+  margin-block: 6px;
+}
+.practice-scoreline {
+  display: inline-flex;
+  align-items: baseline;
+  justify-content: center;
+  gap: 0.36em;
+  font-family: var(--display, system-ui);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.practice-preview > .practice-scoreline {
+  justify-self: start;
+  padding: 4px 16px;
+  border-inline: 2px solid #ff9a91;
+  border-inline-end-color: #a4cbff;
+  background: #12171e;
+  font-size: clamp(1.8rem, 5vw, 3.5rem);
+  line-height: 1.2;
+}
+.practice-scoreline b:first-child,
+.practice-history-teams b:first-child {
+  color: #ff9a91;
+}
+.practice-scoreline b:last-child,
+.practice-history-teams b:last-child {
+  color: #a4cbff;
+}
+.practice-scoreline i,
+.practice-history-teams i {
+  color: var(--race-muted);
+  font-style: normal;
+}
+.practice-history ul,
+.practice-partners ul,
+.practice-trend ul {
+  display: grid;
+  gap: 5px;
+  list-style: none;
+  padding: 0;
+  margin: 10px 0 0;
+}
+.practice-history ul {
+  max-height: 34rem;
+  overflow: auto;
+  padding: 2px;
+}
+.practice-history li button {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 4px 10px;
+  width: 100%;
+  min-height: 60px;
+  text-align: start;
+}
+.practice-history li button[aria-pressed='true'] {
+  border-inline-start-color: #a4cbff;
+  background: #2b394c;
+}
+.practice-history-teams {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 8px;
+  overflow-wrap: anywhere;
+}
+.practice-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.practice-error {
+  color: #ffb3ae;
+}
+.practice-status {
+  color: #c3e8ff;
+}
+.practice-analysis header label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.practice-analysis header label span {
+  white-space: nowrap;
+}
+.practice-stats {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  margin: 14px 0 0;
+  gap: 8px;
+}
+.practice-stats > div {
+  min-width: 0;
+  padding: 9px 12px;
+  border-top: 1px solid #6e829c;
+  background: #141a23;
+}
+.practice-stats dd {
+  margin: 4px 0;
+  font-size: clamp(1.18rem, 2.2vw, 1.75rem);
+  line-height: 1.2;
+  font-variant-numeric: tabular-nums;
+  font-weight: 750;
+}
+.practice-stats span {
+  color: var(--race-muted);
+}
+.practice-partners,
+.practice-trend {
+  margin-block-start: 12px;
+}
+.practice :is(.practice-partners, .practice-trend) summary {
+  cursor: pointer;
+}
+.practice-trend li {
+  display: grid;
+  grid-template-columns: minmax(5.5rem, auto) 1fr auto;
+  align-items: center;
+  gap: 8px;
+  font-variant-numeric: tabular-nums;
+}
+.practice-trend li > div {
+  display: grid;
+  gap: 2px;
+}
+.practice-trend meter {
+  width: 100%;
+  height: 7px;
+  --practice-meter: #a4cbff;
+}
+.practice-trend meter + meter {
+  --practice-meter: #919daf;
+}
+.practice-trend meter::-webkit-meter-bar {
+  background: #343e50;
+  border: 0;
+}
+.practice-trend meter::-webkit-meter-optimum-value {
+  background: var(--practice-meter);
+}
+.practice-trend meter::-moz-meter-bar {
+  background: var(--practice-meter);
+}
+.practice-partners li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  padding: 5px 0;
+  border-top: 1px solid var(--race-line);
+}
+@media (max-width: 850px) {
+  .practice-work {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .practice-history ul {
+    max-height: 18rem;
+  }
+}
+@media (max-width: 700px) {
+  .practice-official-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (max-width: 520px) {
+  .practice .practice-lineup {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

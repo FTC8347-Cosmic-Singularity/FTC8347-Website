@@ -18,6 +18,13 @@ import { invitationPath } from './invitations';
 import './theme.css';
 import './accounts.css';
 
+const linkedSite = workspace || import.meta.env.MODE === 'landing';
+export type AccountView = '队员账号' | '邀请与恢复' | '审计记录' | '我的身份';
+type Embedded = {
+  view: AccountView;
+  change: (name: AccountView) => void;
+  permissions: (account: string) => void;
+};
 const portal = 'urn:ftc:portal';
 const roleNames: Record<string, string> = {
   member: '队员',
@@ -215,11 +222,8 @@ function join(): Command {
     submit: '生成邀请码',
     fields: (
       <>
-        {workspace && (
-          <p className="acct-note">
-            这里发出的是<strong>工作区邀请</strong>，对方需用第三方账号授权。 如需用户名和密码，请在{' '}
-            <a href="/manage">网站管理</a> 的「账号与邀请」中生成链接。
-          </p>
+        {linkedSite && (
+          <p className="acct-note">工作区邀请可同时授予多个角色。对方登录后，请到「队员账号」复核申请。</p>
         )}
         <label>
           队员姓名
@@ -407,7 +411,7 @@ async function review(i: Invitation, me: Me, signal: AbortSignal): Promise<Comma
 }
 
 function Code({ ticket }: { ticket: Ticket }) {
-  const link = workspace ? location.origin + invitationPath(ticket.code) : '';
+  const link = linkedSite ? location.origin + invitationPath(ticket.code) : '';
   const [copying, setCopying] = useState(false);
   const [result, show] = useState({ text: link || ticket.code, message: '', manual: false });
   const field = useRef<HTMLTextAreaElement>(null);
@@ -607,7 +611,13 @@ function Filters({
     </div>
   );
 }
-function People({ me, open, audit, revision }: Tools) {
+function People({
+  me,
+  open,
+  audit,
+  revision,
+  permissions,
+}: Tools & { permissions?: Embedded['permissions'] }) {
   const [state, setState] = useState('');
   const [page, setPage] = useState(1);
   const url = '/admin/accounts?page=' + page + '&limit=12' + (state ? '&state=' + state : '');
@@ -624,11 +634,11 @@ function People({ me, open, audit, revision }: Tools) {
       <Read<Roster> url={url} key={revision}>
         {({ items, total }) => (
           <>
-            {items.some(isPortal) && <PortalNote />}
+            {!permissions && items.some(isPortal) && <PortalNote />}
             <div className="acct-count">共 {total} 个账号</div>
             {items.map((u) => {
               const self = u.id === me.id,
-                managed = isPortal(u),
+                managed = u.identities?.find((i) => i.issuer === portal),
                 pending = u.state === 'pending';
               return (
                 <article key={u.id} className="acct-record">
@@ -641,7 +651,9 @@ function People({ me, open, audit, revision }: Tools) {
                     <span>{roleText(u.roles)}</span>
                     <Term end={u.term_end} />
                     <div className="acct-line">
-                      {managed ? (
+                      {managed && permissions ? (
+                        <button onClick={() => permissions(managed.subject)}>网站权限</button>
+                      ) : managed ? (
                         <a href="/manage">
                           门户管理
                           <ArrowUpRight size={17} />
@@ -796,6 +808,7 @@ const actions: Record<string, string> = {
 };
 function Audit({ allowed, initial, revision }: { allowed: string[]; initial: string; revision: number }) {
   const [scope, setScope] = useState(allowed[0]);
+
   const [target, setTarget] = useState(initial);
   const [input, setInput] = useState(initial);
   const [page, setPage] = useState(1);
@@ -921,7 +934,7 @@ function unlink(i: Me['identities'][number]): Command {
   };
 }
 import { Identity as GithubIdentity } from './identity';
-function Profile({ me, open, revision }: Tools) {
+function Profile({ me, open, revision, embedded }: Tools & { embedded: boolean }) {
   return (
     <>
       {me.github && <GithubIdentity user={me} />}
@@ -930,14 +943,16 @@ function Profile({ me, open, revision }: Tools) {
         <span>{roleText(me.roles)}</span>
         <Term end={me.termEnd} />
       </div>
-      {isPortal(me) && <PortalNote />}
+      {!embedded && isPortal(me) && <PortalNote />}
       {me.identities.map((i) => (
         <article className="acct-record acct-between" key={i.id}>
           <div>
             <h3>{issuer(i)}</h3>
             <p>绑定于 {time(i.created_at)}</p>
           </div>
-          {i.issuer === portal ? (
+          {i.issuer === portal && embedded ? (
+            <span>网站账号已关联</span>
+          ) : i.issuer === portal ? (
             <a href="/manage">
               管理门户身份
               <ArrowUpRight size={18} />
@@ -977,10 +992,12 @@ function Profile({ me, open, revision }: Tools) {
 }
 
 function Desk({
+  embedded,
   me,
   profileMessage,
   refresh,
 }: {
+  embedded?: Embedded;
   me: Me;
   profileMessage?: string;
   refresh: (message: string) => void;
@@ -996,27 +1013,33 @@ function Desk({
           ? me.roles.includes('archivist')
           : admin || publisher,
   );
-  const tabs = [
+  const tabs: { name: AccountView; icon: typeof Users }[] = [
     ...(admin
       ? [
-          { name: '队员账号', icon: Users },
-          { name: '邀请与恢复', icon: Mail },
+          { name: '队员账号' as const, icon: Users },
+          { name: '邀请与恢复' as const, icon: Mail },
         ]
       : []),
-    ...(allowed.length ? [{ name: '审计记录', icon: History }] : []),
+    ...(allowed.length ? [{ name: '审计记录' as const, icon: History }] : []),
     { name: '我的身份', icon: KeyRound },
   ];
-  const [view, setView] = useState(admin && profileMessage === undefined ? '队员账号' : '我的身份');
+  const [localView, setView] = useState(admin && profileMessage === undefined ? '队员账号' : '我的身份');
   const [target, setTarget] = useState('');
+  const view = admin && embedded ? embedded.view : localView;
   const [action, setAction] = useState<Action>();
   const [message, setMessage] = useState(profileMessage ?? '');
   const [revision, setRevision] = useState(0);
   const result = useRef<HTMLDivElement>(null);
   useEffect(() => {
+    if (view !== '审计记录') setTarget('');
+    if (embedded && view !== '我的身份') setMessage('');
+  }, [view]);
+  useEffect(() => {
     if (message) result.current?.focus();
   }, [message, revision]);
-  function show(name: string, id = '') {
-    setView(name);
+  function show(name: AccountView, id = '') {
+    if (embedded && admin) embedded.change(name);
+    else setView(name);
     setTarget(id);
     setMessage('');
   }
@@ -1034,7 +1057,7 @@ function Desk({
   return (
     <>
       <div className="acct-between acct-top">
-        <h1>{admin ? '账号管理' : '我的账号'}</h1>
+        {embedded ? <h2>{view}</h2> : <h1>{admin ? '账号管理' : '我的账号'}</h1>}
         <div className="acct-line">
           <button
             aria-label="刷新"
@@ -1065,7 +1088,7 @@ function Desk({
           )}
         </div>
       </div>
-      {tabs.length > 1 && (
+      {(!embedded || !admin) && tabs.length > 1 && (
         <div className="acct-tabs" role="group" aria-label="账号管理栏目">
           {tabs.map(({ name, icon: Icon }) => (
             <button key={name} aria-pressed={view === name} onClick={() => show(name)}>
@@ -1081,21 +1104,22 @@ function Desk({
           {message}
         </div>
       )}
-      {view === '队员账号' && <People {...tools} />}
+      {view === '队员账号' && <People {...tools} permissions={embedded?.permissions} />}
       {view === '邀请与恢复' && <Invitations {...tools} />}
       {view === '审计记录' && <Audit key={target} initial={target} allowed={allowed} revision={revision} />}
-      {view === '我的身份' && <Profile {...tools} />}
+      {view === '我的身份' && <Profile {...tools} embedded={!!embedded} />}
       {action && <ActionDialog action={action} me={me} close={close} />}
     </>
   );
 }
-export default function Accounts() {
+export default function Accounts({ embedded }: { embedded?: Embedded }) {
   const [profile, setProfile] = useState<{ version: number; message?: string }>({ version: 0 });
   return (
     <section className="acct">
       <Read<Me> key={profile.version} url="/auth/me">
         {(me) => (
           <Desk
+            embedded={embedded}
             me={me}
             profileMessage={profile.message}
             refresh={(message) => setProfile({ version: profile.version + 1, message })}

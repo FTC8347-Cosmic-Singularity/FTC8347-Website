@@ -73,7 +73,8 @@ test('Website invitations work by link, refresh and manual entry, then switch to
   await click(admin, '创建并登录');
   await click(admin, '账号与邀请');
   assert.equal(new URL(admin.url()).hash, '');
-  assert.equal(new URL(admin.url()).search, '?from=test');
+  assert.equal(new URL(admin.url()).searchParams.get('from'), 'test');
+  assert.equal(new URL(admin.url()).searchParams.get('tab'), 'accounts');
   await admin.getByLabel('邀请身份').selectOption('inbox');
   await click(admin, '生成一次性邀请');
   const link = await admin.getByLabel('网站邀请链接').inputValue();

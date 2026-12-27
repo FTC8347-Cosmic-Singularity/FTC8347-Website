@@ -2,7 +2,7 @@
   --out-gap: clamp(24px, 4vw, 64px);
   --out-pad: clamp(16px, 3vw, 48px);
   font-size: 1rem;
-  color: var(--dark);
+  color: var(--ink);
 }
 .outreach :where(div, section, li, span, a, strong, button, h2, h3) {
   min-width: 0;
@@ -78,12 +78,11 @@
 .out-lockup,
 .out-paths,
 .out-hub {
-  background: var(--dark);
-  color: white;
+  background: var(--ink);
+  color: var(--paper);
 }
 .out-month {
   padding: clamp(12px, 2vw, 32px);
-  clip-path: var(--cut);
   font-variant-numeric: tabular-nums;
 }
 .out-controls {
@@ -92,9 +91,10 @@
   align-items: center;
 }
 .out-controls select {
+  color-scheme: light;
   width: 100%;
-  background: var(--dark);
-  color: white;
+  background: var(--ink);
+  color: var(--paper);
   border: 0;
   padding: 6px;
   font-weight: 700;
@@ -110,7 +110,7 @@
 .out-clock button:hover,
 .out-ticket .stack .out-link:hover,
 .out-code > button:hover {
-  color: var(--fire);
+  color: var(--panel-accent);
 }
 .out-days {
   display: grid;
@@ -125,20 +125,21 @@
   min-height: clamp(36px, 3.2vw, 52px);
 }
 .out-days > b {
-  color: var(--fire);
+  color: var(--panel-accent);
 }
 .out-days button {
   background: var(--fire);
-  color: var(--dark);
+  color: var(--paper);
   font-weight: 800;
   border: 1px solid currentColor;
 }
 .out-days button:hover,
 .out-days button[aria-pressed='true'] {
-  background: white;
+  color: var(--ink);
+  background: var(--paper);
 }
 .out-days [aria-current] {
-  border: 2px solid white;
+  border: 2px solid var(--panel-accent);
   border-radius: 50%;
 }
 .out-clock {
@@ -147,7 +148,7 @@
   gap: 10px;
   justify-content: space-between;
   align-items: center;
-  border-top: 1px solid #fff8;
+  border-top: 1px solid #43342e55;
 }
 .out-clock button {
   text-decoration: underline;
@@ -175,7 +176,7 @@
 }
 .out-event:hover {
   background: var(--tint);
-  color: var(--dark);
+  color: var(--ink);
 }
 .out-plan-title {
   display: flex;
@@ -210,7 +211,7 @@
 }
 .out-status[data-open='true'] {
   background: var(--fire);
-  color: var(--dark);
+  color: var(--paper);
   padding: 6px 12px;
 }
 .out-ticket {
@@ -248,8 +249,8 @@
 .out-code dialog {
   width: min(96vw, 88dvh);
   max-height: 96dvh;
-  background: white;
-  color: var(--dark);
+  background: var(--surface);
+  color: var(--ink);
 }
 .out-projection {
   display: grid;
@@ -279,14 +280,13 @@
 .out-paths {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  clip-path: var(--cut);
 }
 .out-paths a {
   display: grid;
   align-content: space-between;
   gap: 28px;
   padding: var(--out-pad);
-  border-left: 1px solid white;
+  border-left: 1px solid #bbbdc1;
 }
 .out-paths a:first-child {
   border: none;
@@ -300,12 +300,12 @@
   line-height: 1.4;
 }
 .out-paths svg {
-  color: var(--fire);
+  color: var(--panel-accent);
 }
 .out-paths a:hover,
 .out-paths a:focus-visible {
   background: var(--fire);
-  color: var(--dark);
+  color: var(--paper);
 }
 .out-paths a:hover svg,
 .out-paths a:focus-visible svg {
@@ -344,7 +344,6 @@
   gap: 16px;
   font: 800 italic clamp(2rem, 4vw, 4.25rem)/1 var(--display);
   padding: var(--out-pad);
-  clip-path: var(--cut);
 }
 .out-hub img {
   width: min(110px, 100%);
@@ -388,15 +387,17 @@
 }
 .out-colors span {
   padding: 10px 16px;
-  border: 1px solid var(--dark);
+  border: 1px solid var(--ink);
   background: white;
+  color: #0b0d11;
 }
 .out-colors span:first-child {
-  background: var(--dark);
+  background: #0b0d11;
   color: white;
 }
 .out-colors span:nth-child(2) {
   background: var(--fire);
+  color: var(--paper);
 }
 .out-merch {
   display: grid;
@@ -406,7 +407,7 @@
 .out-merch .out-art,
 .out-concept {
   display: block;
-  background: #e1e4e8;
+  background: var(--wash);
   width: 100%;
   aspect-ratio: 1.5;
   margin: 0 0 18px;
@@ -417,7 +418,7 @@
 .out-proposal {
   display: grid;
   gap: 24px;
-  background: white;
+  background: var(--surface);
 
   padding: var(--out-pad);
 }
@@ -442,7 +443,7 @@
     grid-template-columns: auto 1fr;
     align-items: center;
     border: 0;
-    border-top: 1px solid white;
+    border-top: 1px solid #bbbdc1;
     gap: 16px;
   }
   .out-paths strong {
@@ -504,6 +505,7 @@
   .out-proposal {
     display: block;
     padding: 0;
+    background: white;
     border-top: 2px solid black;
     color: black;
   }

@@ -1,7 +1,8 @@
+import { Selection } from './selection';
 import { Course, series } from './course';
 import { returnUrl } from './readingPosition';
 import { useState } from 'react';
-import { ArrowLeft, ArrowRight, ArrowUpRight, Play, Search } from 'lucide-react';
+import { ArrowLeft, ArrowRight, ArrowUpRight, Play } from 'lucide-react';
 import type { Entry, PageProps } from './model';
 import './library.css';
 import { saveFile, downloadableBlock, isFeishuLink } from './downloads';
@@ -55,6 +56,20 @@ function publicUrl(value?: string) {
 
 function picture(entry: Entry) {
   return publicUrl(entry.image) || (entry.kind === 'photo' ? publicUrl(entry.url) : undefined);
+}
+
+function NewsImage({ entry, linked = false }: { entry: Entry; linked?: boolean }) {
+  const src = publicUrl(entry.image);
+  const [failed, setFailed] = useState('');
+  if (!src || failed === src) return null;
+  const image = <img src={src} alt={linked ? entry.title : ''} onError={() => setFailed(src)} />;
+  return linked ? (
+    <a className="story-key-image" href={src} aria-label={'查看原图 · ' + entry.title}>
+      {image}
+    </a>
+  ) : (
+    image
+  );
 }
 
 function Attachment({ item }: { item: Entry }) {
@@ -204,16 +219,23 @@ function Detail({
   const image = picture(item);
   const guide = item.kind === 'resource' && lessonFiles(item.id)?.find(([file]) => file.endsWith('.pdf'));
   const video = item.kind === 'video' && url && /\.(mp4|webm|ogv|mov)(?:$|[?#])/i.test(url);
+  const news = item.kind === 'news';
   const meta = [item.date, item.category || labels[item.kind], item.extra, ...(item.tags ?? [])].filter(
     Boolean,
   );
   return (
-    <div className="lib-root">
+    <div className={news ? 'lib-root story-article' : 'lib-root'}>
       {backLink}
       <article className="piece">
-        <h2>{item.title}</h2>
-        <p className="lib-meta">{meta.join(' · ')}</p>
-        {video ? (
+        {news ? <h1>{item.title}</h1> : <h2>{item.title}</h2>}
+        <p className="lib-meta">
+          {meta.map((label, i) => (
+            <span key={i}>{label}</span>
+          ))}
+        </p>
+        {news ? (
+          <NewsImage entry={item} linked />
+        ) : video ? (
           <video
             className="lib-view"
             controls
@@ -243,11 +265,12 @@ function Detail({
               />
             ))}
           </div>
-        ) : (
+        ) : !news ? (
           <Attachment item={item} />
-        )}
+        ) : null}
         {item.kind === 'resource' && <Lesson key={item.id} id={item.id} />}
         {item.body && <Reading body={item.body} />}
+        {news && <Attachment item={item} />}
         {guide && <PdfPreview title={guide[1]} url={'/8347-' + guide[0]} />}
         {item.kind === 'resource' && url?.startsWith('/files/') && /\.pdf(?:$|[?#])/i.test(url) && (
           <PdfPreview title={item.title} url={url} />
@@ -289,91 +312,96 @@ export function Team({ items, team, name, slug }: PageProps) {
   const intro = list.filter((item) => item.kind === 'team');
   const history = list.filter((item) => item.kind === 'timeline').sort((a, b) => newest(b, a));
   const members = list.filter((item) => item.kind === 'member');
+  const engineeringNotes = items.find(
+    (item) => item.kind === 'resource' && item.id === 'feishu-engineering-notes',
+  );
+  const code = items.find((item) => item.kind === 'resource' && item.id === '8347-guangzhou');
+  const projects = [engineeringNotes, code].filter((item): item is Entry => Boolean(item));
   return (
-    <div className="lib-root">
-      <section className="piece lib-intro">
-        <div className="lib-number" data-long={team.length > 5 || undefined} aria-label={'FTC ' + team}>
-          <span>FTC</span>
-          <strong>#{team}</strong>
-        </div>
-        <div>
-          <h2>{intro[0]?.title || name}</h2>
-          {intro[0]?.body && <p className="copy">{intro[0].body}</p>}
-          {intro[0] && <Attachment item={intro[0]} />}
-        </div>
-      </section>
-      {intro[0] && picture(intro[0]) && (
-        <img className="lib-view" src={picture(intro[0])} alt={intro[0].title} />
-      )}
-      {intro.slice(1).map((item) => (
-        <section key={item.id} className="piece">
-          <h2>{item.title}</h2>
-          {picture(item) && <img loading="lazy" className="lib-view" src={picture(item)} alt={item.title} />}
-          <p className="copy">{item.body}</p>
-          <Attachment item={item} />
-        </section>
-      ))}
-      {history.length > 0 && (
-        <section className="piece">
-          <div className="split">
-            <h2>战队时间轴</h2>
-            <a href="/seasons">
-              赛季档案 <ArrowRight aria-hidden />
-            </a>
-          </div>
-          <ol className="lib-timeline">
-            {history.map((item) => (
-              <li key={item.id}>
-                <a href={detailLink(item)}>
-                  <strong>{item.date}</strong>
-                  <div>
-                    <h3>{item.title}</h3>
-                    {item.body && <p>{item.body}</p>}
-                  </div>
-                  <ArrowRight aria-hidden />
+    <div className="team-editorial">
+      <div className="team-opening">
+        <article className="team-intro">
+          <p className="team-number">FTC #{team}</p>
+          <h2>{name}</h2>
+          {intro.map((i) => (
+            <section key={i.id}>
+              {i.title !== name && <h3>{i.title}</h3>}
+              {picture(i) && <img src={picture(i)} alt={i.title} />}
+              {i.body && <Reading body={i.body} />}
+              <Attachment item={i} />
+            </section>
+          ))}
+        </article>
+        {!!projects.length && (
+          <section className="team-projects">
+            <h2>工程项目</h2>
+            {engineeringNotes && (
+              <figure>
+                <div className="team-cad">
+                  <img
+                    src="/mech/E01-2.webp"
+                    alt="ORION I 的麦轮、轮侧传动和车架 CAD"
+                    width={1500}
+                    height={2122}
+                  />
+                </div>
+                <figcaption>ORION I 底盘 CAD</figcaption>
+              </figure>
+            )}
+            {projects.map((project) => (
+              <a key={project.id} href={detailLink(project)}>
+                {project.title}
+                <ArrowRight size={19} aria-hidden />
+              </a>
+            ))}
+          </section>
+        )}
+      </div>
+      {[true, false].map((leader) => {
+        const group = members.filter((i) => isLeader(i) === leader);
+        return group.length ? (
+          <section key={String(leader)}>
+            <h2>{leader ? '领导团队' : '队员'}</h2>
+            <div className="team-members">
+              {group.map((i) => (
+                <a key={i.id} href={detailLink(i)}>
+                  {picture(i) && <img alt="" src={picture(i)} />}
+                  <h3>{i.title}</h3>
+                  <p>{[i.extra, ...(i.tags ?? [])].filter(Boolean).join(' · ')}</p>
+                  <p>{i.body}</p>
+                </a>
+              ))}
+            </div>
+          </section>
+        ) : null;
+      })}
+      {!!history.length && (
+        <section className="team-history">
+          <h2>战队时间轴</h2>
+          <ol>
+            {history.map((i) => (
+              <li key={i.id}>
+                <a href={detailLink(i)}>
+                  {i.date && (
+                    <time className={/^\d{4}$/.test(i.date) ? 'team-history-year' : undefined}>{i.date}</time>
+                  )}
+                  <h3>{i.title}</h3>
+                  {i.body && <p>{i.body}</p>}
                 </a>
               </li>
             ))}
           </ol>
         </section>
       )}
-      {[true, false].map((leader) => {
-        const group = members.filter((item) => isLeader(item) === leader);
-        if (!group.length) return null;
-        return (
-          <section className="piece" key={String(leader)}>
-            <h2>{leader ? '领导团队' : '队员'}</h2>
-            <div className="lib-members">
-              {group.map((item) => (
-                <a href={detailLink(item)} key={item.id}>
-                  {picture(item) && <img loading="lazy" src={picture(item)} alt="" />}
-                  <div>
-                    <h3>
-                      {item.title} <ArrowUpRight aria-hidden />
-                    </h3>
-                    <strong>{[item.extra, ...(item.tags ?? [])].filter(Boolean).join(' · ')}</strong>
-                    {item.body && <p className="lib-preview">{item.body}</p>}
-                  </div>
-                </a>
-              ))}
-            </div>
-          </section>
-        );
-      })}
-      <section className="piece">
-        <h2>加入战队</h2>
-        {!members.length && (
-          <p className="copy">队员简介尚未公开。想了解分工或参与方式，可以直接向战队提问。</p>
-        )}
-        <div className="row">
-          <a className="btn ink" href={formLink('join', intro[0]?.id || team)}>
-            申请加入 {team}
-          </a>
-          <a className="btn outline" href={formLink('question', intro[0]?.id || team)}>
-            向战队提问
-          </a>
-        </div>
-      </section>
+      <div className="team-actions">
+        <a className="btn" href={formLink('join', intro[0]?.id || team)}>
+          申请加入 {team}
+        </a>
+        <a href="/seasons">
+          探索赛季档案 <ArrowRight size={19} aria-hidden />
+        </a>
+        <a href={formLink('question', team)}>向战队提问</a>
+      </div>
     </div>
   );
 }
@@ -419,31 +447,6 @@ export function Memories({ items }: PageProps) {
   );
 }
 
-function Rows({ list, query }: { list: Entry[]; query: string }) {
-  return (
-    <div className="lib-rows">
-      {list.map((item) => {
-        const link = detailLink(item) + query;
-        return (
-          <a href={link} key={item.id} className="lib-row">
-            {picture(item) && <img src={picture(item)} loading="lazy" alt="" />}
-            <div>
-              <p className="lib-meta">
-                {[item.category || labels[item.kind], item.date, ...(item.tags ?? [])]
-                  .filter(Boolean)
-                  .join(' · ')}
-              </p>
-              <h3>{item.title}</h3>
-              {item.body && <p className="lib-preview">{item.body.split('\n')[0]}</p>}
-            </div>
-            <ArrowRight aria-hidden />
-          </a>
-        );
-      })}
-    </div>
-  );
-}
-
 const indexNames = { '/resources': '资料库', '/news': '新闻公告', '/media': '影像中心' };
 const unique = (values: string[]) => Array.from(new Set(values.filter(Boolean)));
 type Filters = { q: string; category: string; tag: string; type: string };
@@ -452,6 +455,39 @@ function filterQuery(filters: Filters) {
   const params = new URLSearchParams();
   for (const [key, value] of Object.entries(filters)) if (value) params.set(key, value);
   return params.size ? '?' + params.toString() : '';
+}
+
+function NewsStories({ list, query }: { list: Entry[]; query: string }) {
+  const lead = query ? undefined : list.find((item) => item.pinned) || list[0];
+  const briefs = list.filter((item) => item !== lead);
+  return (
+    <div className={lead ? 'story-index story-index-featured' : 'story-index'}>
+      {lead && (
+        <article className="story-lead">
+          <a href={detailLink(lead)}>
+            <NewsImage key={lead.id} entry={lead} />
+            {lead.date && <time>{lead.date}</time>}
+            <h2>{lead.title}</h2>
+            {(lead.summary || lead.body) && <p>{lead.summary || lead.body?.split('\n')[0]}</p>}
+            <ArrowRight className="story-lead-arrow" aria-hidden />
+          </a>
+        </article>
+      )}
+      {!!briefs.length && (
+        <ul className="story-briefs">
+          {briefs.map((item) => (
+            <li key={item.id}>
+              <a href={detailLink(item) + query}>
+                {item.date && <time>{item.date}</time>}
+                <h2>{item.title}</h2>
+                {(item.summary || item.body) && <p>{item.summary || item.body?.split('\n')[0]}</p>}
+              </a>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
 }
 
 function Catalog({ items, slug, path }: PageProps & { path: keyof typeof indexNames }) {
@@ -494,106 +530,78 @@ function Catalog({ items, slug, path }: PageProps & { path: keyof typeof indexNa
   }
   const matches = typed.filter(matchesFilter);
   const total = matches.length;
+  const filterFields = (
+    <>
+      <select
+        aria-label="分类"
+        value={category}
+        onChange={(e) => change({ category: e.target.value, tag: '' })}
+      >
+        <option value="">全部分类</option>
+        {groups.map((x) => (
+          <option key={x}>{x}</option>
+        ))}
+      </select>
+      <select aria-label="标签" value={tag} onChange={(e) => change({ tag: e.target.value })}>
+        <option value="">全部标签</option>
+        {tags.map((x) => (
+          <option key={x}>{x}</option>
+        ))}
+      </select>
+    </>
+  );
   return (
-    <div className="lib-root">
+    <div className={media ? 'fd-journal' : 'fd-journal story-journal'}>
       {media && (
-        <div className="lib-switch" role="group" aria-label="媒体类型">
-          {['', 'photo', 'video'].map((value) => (
+        <Selection className="media-tabs" label="媒体类型">
+          {['', 'photo', 'video'].map((x, i) => (
             <button
-              type="button"
-              key={value}
-              aria-pressed={type === value}
-              onClick={() => change({ type: value, category: '', tag: '' })}
+              key={x}
+              aria-pressed={type === x}
+              onClick={() => change({ type: x, category: '', tag: '' })}
             >
-              {value ? (value === 'photo' ? '图片相册' : '视频中心') : '全部'}
+              {['全部', '图片相册', '视频中心'][i]}
             </button>
           ))}
-        </div>
+        </Selection>
       )}
-      {list.length > 0 ? (
-        <div>
-          <div>
-            <div className="lib-filters" role="search" aria-label={back}>
-              <label className="lib-search">
-                {'搜索' + back}
-                <span>
-                  <Search size={20} aria-hidden />
-                  <input
-                    type="search"
-                    placeholder="标题、正文或标签"
-                    maxLength={120}
-                    value={q}
-                    onChange={(e) => change({ q: e.target.value })}
-                  />
-                </span>
-              </label>
-              {groups.length > 0 && (
-                <label>
-                  分类
-                  <select value={category} onChange={(e) => change({ category: e.target.value, tag: '' })}>
-                    <option value="">全部分类</option>
-                    {groups.map((group) => (
-                      <option key={group}>{group}</option>
-                    ))}
-                  </select>
-                </label>
-              )}
-              {tags.length > 0 && (
-                <label>
-                  标签
-                  <select value={tag} onChange={(e) => change({ tag: e.target.value })}>
-                    <option value="">全部标签</option>
-                    {tags.map((value) => (
-                      <option key={value}>{value}</option>
-                    ))}
-                  </select>
-                </label>
-              )}
-            </div>
-            <div className="split lib-count">
-              <h2 className="result-count">
-                <span role="status">{total ? '共 ' + total + ' 条' : '没有匹配的内容'}</span>
-              </h2>
-              {Object.values(filters).some(Boolean) && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    change(clear);
-                    document
-                      .querySelector<HTMLInputElement>('.lib-search input')
-                      ?.focus({ preventScroll: true });
-                  }}
-                >
-                  清除筛选
-                </button>
-              )}
-            </div>
-            {media ? <Photos list={matches} query={query} /> : <Rows list={matches} query={query} />}
-          </div>
-        </div>
-      ) : (
-        <p className="copy">
-          {media
-            ? type === 'video'
-              ? '暂无公开视频。'
-              : type === 'photo'
-                ? '暂无公开照片。'
-                : '暂无公开照片或视频。'
-            : '暂无公开内容。'}
+      <div className={media ? 'fd-filter' : 'story-search'} role="search" aria-label={back}>
+        <input
+          type="search"
+          aria-label={'搜索' + back}
+          placeholder="查找标题、正文或标签"
+          value={q}
+          onChange={(e) => change({ q: e.target.value })}
+        />
+        {media ? (
+          filterFields
+        ) : (
+          <details className="story-filters">
+            <summary>
+              筛选
+              {[category, tag].filter(Boolean).length ? `（${[category, tag].filter(Boolean).length}）` : ''}
+            </summary>
+            <div>{filterFields}</div>
+          </details>
+        )}
+        {Object.values(filters).some(Boolean) && <button onClick={() => change(clear)}>清除筛选</button>}
+      </div>
+      {(!total || media || query) && (
+        <p role="status">
+          {total
+            ? total + ' 条记录'
+            : list.length
+              ? '没有匹配的内容'
+              : media
+                ? '暂无公开影像'
+                : '暂无公开新闻'}
         </p>
       )}
-      <div className="row lib-actions">
-        <a className="btn ink" href="/seasons">
-          赛季档案
-        </a>
-        <a className="btn outline" href="/events">
-          战队活动
-        </a>
-        {!media && (
-          <a className="btn outline" href={formLink('engineering', 'news')}>
-            提出工程问题
-          </a>
-        )}
+      {media ? <Photos list={matches} query={query} /> : <NewsStories list={matches} query={query} />}
+      <div className="fd-steps">
+        <a href="/seasons">赛季档案 ↗</a>
+        <a href="/community/contribute">战队投稿 ↗</a>
+        <a href="/community/engineering">提出工程问题 ↗</a>
       </div>
     </div>
   );

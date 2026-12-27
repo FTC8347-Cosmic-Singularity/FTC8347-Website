@@ -7,6 +7,10 @@ import { mkdirSync, readFileSync, existsSync, statSync, createReadStream, writeF
 import { extname, resolve, join } from 'node:path';
 import { check, openStore } from './store.mjs';
 
+import { firstFeed } from './first.mjs';
+import { openScouting } from './scouting.mjs';
+import { openPractice } from './practice.mjs';
+
 const env = process.env;
 const root = resolve(env.PORTAL_WEB ?? 'apps/web/dist/landing');
 const data = resolve(env.PORTAL_DATA ?? '.data/portal');
@@ -16,6 +20,14 @@ const githubOnly = env.PORTAL_WORKSPACE === 'true' && (!!certDir || env.PORTAL_G
 const origins = env.PORTAL_ORIGINS?.split(',') ?? ['http://127.0.0.1:' + port];
 if (certDir && !origins.every((o) => o.startsWith('https://'))) throw Error('HTTPS origins required');
 mkdirSync(join(data, 'files'), { recursive: true, mode: 0o700 });
+const first = firstFeed(env.FTC_USERNAME, env.FTC_TOKEN, {
+  database: join(data, 'first.sqlite'),
+  worldRequest: fetch,
+  practiceResults: (season, event) => practice.eventResults(season, event),
+});
+const scouting = openScouting(join(data, 'scouting.sqlite'), first);
+const practice = openPractice(join(data, 'practice.sqlite'), first);
+first.start();
 const seeds = JSON.parse(readFileSync(new URL('./seed.json', import.meta.url)));
 const store = openStore(join(data, 'site.sqlite'), seeds, env.PORTAL_BOOTSTRAP_HASH);
 setInterval(store.prune, 3600000).unref();
@@ -106,6 +118,44 @@ async function request(req, res) {
     check(origins.includes(origin), '站点地址无效', 421);
     const url = new URL(req.url, origin);
     const path = url.pathname;
+    if (path === '/portal/first/live') {
+      check(req.method === 'GET', '请求类型错误', 405);
+      const event = url.searchParams.get('event')?.toUpperCase();
+      const season = Number(url.searchParams.get('season'));
+      res.writeHead(200, {
+        'Content-Type': 'text/event-stream; charset=utf-8',
+        'Cache-Control': 'no-cache, no-transform',
+        'X-Accel-Buffering': 'no',
+      });
+      res.write('retry: 3000\n: connected\n\n');
+      const write = (message) => {
+        if (res.writableNeedDrain) res.destroy();
+        else if (!res.destroyed) res.write(message);
+      };
+      const unsubscribe = first.subscribe((change) => {
+        if (event && change.code.toUpperCase() !== event) return;
+        if (season && change.season !== season) return;
+        write('data: update\n\n');
+      });
+      const heartbeat = setInterval(() => write(': heartbeat\n\n'), 12000);
+      res.once('close', () => {
+        clearInterval(heartbeat);
+        unsubscribe();
+      });
+      return;
+    }
+    if (path === '/portal/first') {
+      check(req.method === 'GET', '请求类型错误', 405);
+      const feed = first(url.searchParams.get('event'), url.searchParams);
+      check(feed, '未收录该队伍', 404);
+      const body = JSON.stringify(feed);
+      const etag = '"' + createHash('sha256').update(body).digest('base64url') + '"';
+      res.setHeader('ETag', etag);
+      res.setHeader('Cache-Control', 'public, max-age=0, must-revalidate');
+      if (req.headers['if-none-match'] === etag) return res.writeHead(304).end();
+      res.setHeader('Content-Type', 'application/json; charset=utf-8');
+      return res.end(body);
+    }
     if (env.PORTAL_WORKSPACE === 'true') {
       if (path.startsWith('/api/v1/') || ['/openapi.json', '/health/live', '/health/ready'].includes(path)) {
         const upstream = http.request(
@@ -147,8 +197,7 @@ async function request(req, res) {
         .split(/;\s*/)
         .find((p) => p.startsWith(cookieName + '='))
         ?.slice(cookieName.length + 1) ?? '';
-    async function currentUser() {
-      if (!githubOnly) return store.who(session);
+    async function workspaceUser() {
       if (!req.headers.cookie) return;
       const response = await fetch(
         'http://127.0.0.1:' + Number(env.WORKSPACE_PORT || 18347) + '/api/v1/auth/me',
@@ -156,18 +205,36 @@ async function request(req, res) {
       );
       if (response.status === 401) return;
       check(response.ok, '无法核验登录状态', 503);
-      const me = await response.json();
+      return response.json();
+    }
+    async function currentUser() {
+      if (!githubOnly) return store.who(session);
+      const me = await workspaceUser();
+      if (!me) return;
       return me.github && me.portal ? store.linked(me.portal) : undefined;
     }
+    async function scoutUser() {
+      if (githubOnly) {
+        const user = await workspaceUser();
+        if (user?.roles?.length && (!user.termEnd || Date.parse(user.termEnd) > Date.now()))
+          return { id: user.id, label: user.label };
+        return;
+      }
+      const user = await currentUser();
+      if (user) return { id: user.name, label: user.name };
+    }
     if (req.method === 'GET' || req.method === 'HEAD') {
-      if (/^\/mech\/[ABCDEL]\d{2}-[1-9]\d{0,2}\.webp$/.test(path)) {
+      const engineeringPhoto = path === '/mech/orion-i.webp';
+      if (engineeringPhoto || /^\/mech\/[ABCDEL]\d{2}-[1-9]\d{0,2}\.webp$/.test(path)) {
         check(
           store
             .published()
             .some(
               (e) =>
                 e.id ===
-                (path.startsWith('/mech/E') ? 'feishu-engineering-notes' : 'feishu-mechanical-series'),
+                (engineeringPhoto || path.startsWith('/mech/E')
+                  ? 'feishu-engineering-notes'
+                  : 'feishu-mechanical-series'),
             ),
           '课程已撤下',
           404,
@@ -175,6 +242,13 @@ async function request(req, res) {
         return sendFile(req, res, join(root, path.slice(1)));
       }
       if (path === '/portal/session') return json({ user: (await currentUser()) ?? null });
+      if (path === '/portal/practice')
+        return json(practice.list(await scoutUser(), url.searchParams.get('season')));
+      if (path === '/portal/practice/result') return json({ canEdit: !!(await scoutUser()) });
+      if (path === '/portal/scouting')
+        return json(
+          scouting.list(await scoutUser(), url.searchParams.get('season'), url.searchParams.get('event')),
+        );
       if (path === '/portal/site')
         return json({ ...store.portal(), githubOnly, workspace: env.PORTAL_WORKSPACE === 'true' });
       if (path === '/portal/desk')
@@ -197,7 +271,7 @@ async function request(req, res) {
       if (/^\/(?:assets\/)?[a-zA-Z0-9_-]+\.[a-zA-Z0-9]+$/.test(path))
         return sendFile(req, res, join(root, path));
       check(
-        /^\/(?:((team|news|seasons|tool|events|media|resources|community|support|brand|manage|search)(\/[a-zA-Z0-9_-]+)?\/?))?$/.test(
+        /^\/(?:((matches|team|news|seasons|tool|events|media|resources|community|support|brand|manage|search)(\/[a-zA-Z0-9_-]+)?\/?))?$/.test(
           path,
         ),
         '页面不存在',
@@ -239,6 +313,9 @@ async function request(req, res) {
       check(false);
     }
     check(b && typeof b === 'object' && !Array.isArray(b));
+    if (path === '/portal/scouting') return json(scouting.save(await scoutUser(), b));
+    if (path === '/portal/practice') return json(practice.save(await scoutUser(), b));
+    if (path === '/portal/practice/result') return json(practice.saveResult(await scoutUser(), b));
     if (path === '/portal/invitation') {
       rate('invitation:' + ip, 24);
       return json(store.inspect(b.invite));

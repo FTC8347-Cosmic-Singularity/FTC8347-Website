@@ -1,0 +1,310 @@
+/* Decorative motion only. No input, route or download waits for a transition. */
+@media (prefers-reduced-motion: no-preference) {
+  @keyframes sweep-in {
+    from {
+      clip-path: inset(-8px 94% -8px -8px);
+    }
+    to {
+      clip-path: inset(-8px);
+    }
+  }
+  @keyframes materialize {
+    from {
+      opacity: 0.48;
+    }
+  }
+  @keyframes dock {
+    from {
+      translate: 18px 0;
+      opacity: 0.25;
+    }
+  }
+  @keyframes contact {
+    from {
+      scale: 0.62;
+      opacity: 0.25;
+    }
+    65% {
+      scale: 1.12;
+      opacity: 1;
+    }
+    to {
+      scale: 1;
+    }
+  }
+  @keyframes grow-line {
+    from {
+      scale: 0 1;
+    }
+  }
+  @keyframes slide-down {
+    from {
+      clip-path: inset(0 -6px 92% -6px);
+    }
+    to {
+      clip-path: inset(0 -6px -6px -6px);
+    }
+  }
+  @keyframes signal-ring {
+    from {
+      outline: 2px solid var(--fire);
+      outline-offset: 0;
+    }
+    to {
+      outline: 1px solid transparent;
+      outline-offset: 9px;
+    }
+  }
+  @keyframes circulate {
+    to {
+      stroke-dashoffset: -44;
+    }
+  }
+  @keyframes draw-path {
+    from {
+      stroke-dashoffset: 1;
+    }
+  }
+  @keyframes glide {
+    from {
+      background-position: 130% center;
+    }
+    to {
+      background-position: -30% center;
+    }
+  }
+
+  /* A short, ordered entrance for the cover and the active route. */
+  .identity span:first-child::before,
+  .crumb::after {
+    transform-origin: left;
+    animation: grow-line 370ms var(--ease) backwards;
+  }
+  .hero .intro > p,
+  .hero .actions,
+  .flight .wrap,
+  .mast h1,
+  .work-body > h1 {
+    animation: materialize 320ms var(--ease) backwards;
+  }
+  .hero .intro > p {
+    animation-delay: 90ms;
+  }
+  .hero .actions {
+    animation-delay: 150ms;
+  }
+  .flight .wrap {
+    animation-delay: 210ms;
+  }
+  .mast h1,
+  .work-body > h1,
+  .submission-head h2 {
+    animation: sweep-in 350ms var(--ease);
+  }
+  .drawing::after {
+    animation: align-orbit 0.7s var(--ease);
+  }
+  @keyframes align-orbit {
+    from {
+      rotate: 18deg;
+      scale: 0.74;
+      opacity: 0.1;
+    }
+  }
+  .drawing img,
+  .season-assembly,
+  .belt-sketch {
+    translate: var(--aim-x, 0px) var(--aim-y, 0px);
+    transition:
+      translate 0.4s var(--ease),
+      transform 0.38s var(--ease);
+  }
+  .drawing::before {
+    translate: calc(var(--aim-x, 0px) * -0.35) 0;
+    transition: translate 0.56s var(--ease);
+  }
+  .season-assembly {
+    animation: dock 440ms var(--ease);
+  }
+  .directory-preview img {
+    animation:
+      seat 360ms var(--ease),
+      dock 360ms var(--ease);
+  }
+  .modal .port-directory a svg {
+    animation: dock 0.34s var(--ease) backwards;
+  }
+  .modal .port-directory a:nth-child(n + 4) svg {
+    animation-delay: 50ms;
+  }
+  .modal .port-directory a:nth-child(n + 8) svg {
+    animation-delay: 100ms;
+  }
+  .modal .port-directory a:nth-child(n + 12) svg {
+    animation-delay: 150ms;
+  }
+  .brand img,
+  .shelf-links svg:first-child,
+  .res-glyph svg,
+  .res-bins svg,
+  .res-ops img {
+    transition:
+      rotate 0.36s var(--ease),
+      scale 0.36s var(--ease);
+  }
+  .brand:hover img {
+    rotate: -14deg;
+    scale: 1.08;
+  }
+  :is(.shelf-links a, .res-title, .res-ops a):is(:hover, :focus-visible) :is(svg:first-child, img) {
+    rotate: -7deg;
+    scale: 1.1;
+  }
+
+  /* Changes of selection, reading position and mechanical stage. */
+  .eng-question strong,
+  .course-screen img,
+  .lib-original img,
+  .out-days,
+  .out-code dialog svg:not(.lucide) {
+    animation: materialize 220ms var(--ease);
+  }
+  .out-days button,
+  .out-days [aria-current],
+  .port-receipt h2 svg,
+  .acct-success svg {
+    animation: contact 0.32s var(--ease);
+  }
+  .out-days button[aria-pressed='true']:not(:focus-visible) {
+    animation: signal-ring 0.4s ease-out;
+  }
+  .res-row,
+  .lib-row,
+  .story,
+  .doc-record,
+  .desk-record,
+  .out-event {
+    transition:
+      box-shadow 0.22s var(--ease),
+      color 0.18s,
+      background-color 0.18s;
+  }
+  :is(.res-row, .lib-row, .story, .doc-record, .desk-record, .out-event):is(:hover, :focus-within) {
+    box-shadow: inset 0 -2px var(--fire);
+  }
+  .eng-stages button[aria-pressed='true'] svg,
+  .eng-guide .mechanism > svg {
+    animation: dock 350ms var(--ease);
+  }
+  .mechanism > svg > g:nth-of-type(2) path {
+    animation: circulate 1.35s linear 2;
+  }
+  .belt-tangents path {
+    stroke-dasharray: 1;
+    animation: draw-path 0.46s var(--ease);
+  }
+  .belt-tangents circle,
+  .eng-drawing path[fill-rule='evenodd'] {
+    animation: materialize 0.32s var(--ease);
+  }
+  .eng-drawing:has(.drag-hub:active) path[stroke-dasharray='4 3'] {
+    animation: circulate 0.85s linear infinite;
+  }
+  .drag-hub .hub-mark {
+    transition:
+      fill 0.16s,
+      stroke 0.16s,
+      stroke-width 0.16s;
+  }
+  .eng-readout span {
+    transition: color 0.15s;
+  }
+  .eng-drawing:has(.drag-hub:active) .eng-readout span {
+    color: var(--paper);
+  }
+  .eng-stage-label,
+  .eng-stage-label svg {
+    transition:
+      background-color 0.18s,
+      color 0.18s,
+      scale 0.22s var(--ease);
+  }
+  .eng-steps input:not(:checked) + span svg {
+    scale: 0.45;
+  }
+
+  /* Pending indicators follow actual state. Success and errors are single shots. */
+  .boot img,
+  .port-loading,
+  .copy-link[aria-busy='true'] svg {
+    animation: loading 1s ease-in-out infinite alternate;
+  }
+  @keyframes loading {
+    from {
+      opacity: 0.6;
+    }
+    to {
+      opacity: 1;
+    }
+  }
+  .port-status,
+  .acct-success,
+  .port-receipt,
+  .manual-copy,
+  .work .review,
+  .lib-pdf-preview[open] iframe {
+    animation: slide-down 0.27s var(--ease);
+  }
+  :is(.port-signin, .port-form, .editor, .desk-filter, .acct) :is(input, textarea, select) {
+    transition:
+      border-color 0.16s,
+      background-color 0.16s,
+      box-shadow 0.18s var(--ease);
+  }
+  :is(.port-signin, .port-form, .editor, .acct) [role='alert'] {
+    animation: sweep-in 0.22s var(--ease);
+  }
+  .port-status:not([role='alert']),
+  .acct-success,
+  .port-receipt {
+    background-image: linear-gradient(100deg, transparent 35%, #ffffff14, transparent 65%);
+    background-size: 300% 100%;
+    animation:
+      slide-down 0.28s var(--ease),
+      glide 0.68s var(--ease);
+  }
+  .res-bins [aria-pressed='true'] b,
+  .res-title:hover .res-glyph {
+    animation: contact 0.26s var(--ease);
+  }
+  .work > nav a[aria-current] {
+    animation: sweep-in 0.25s var(--ease);
+  }
+  .acct-record details[open] > .acct-stack,
+  .section-tools details[open] > .section-group {
+    animation: slide-down 0.24s var(--ease);
+  }
+  @supports (animation-timeline: view()) {
+    .front :is(.shelf-links, .port-call, .season-view),
+    .lib-timeline li::before,
+    .out-network .out-hub,
+    .out-art {
+      animation: enter-view linear both;
+      animation-timeline: view();
+      animation-range: entry 0% entry 60%;
+    }
+    @keyframes enter-view {
+      from {
+        opacity: 0.55;
+        clip-path: inset(-8px -8px 16% -8px);
+      }
+      to {
+        opacity: 1;
+        clip-path: inset(-8px);
+      }
+    }
+    .front :is(.shelf-links, .port-call, .season-view):focus-within {
+      animation: none;
+    }
+  }
+}

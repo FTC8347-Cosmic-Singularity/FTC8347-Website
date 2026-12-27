@@ -1,6 +1,6 @@
 import { useDecision } from './decision';
 import { useState } from 'react';
-import { ArrowLeft, ArrowUpRight } from 'lucide-react';
+import { ArrowUpRight } from 'lucide-react';
 import {
   api,
   labels,
@@ -332,12 +332,15 @@ function Desk({ site, user }: Props) {
       </form>
       {result.value ? (
         <>
+          <div className="split work-count">
+            <strong>{result.value.total} 份稿件</strong>
+            {filter.size > 0 && <a href={web('/studio')}>清除筛选</a>}
+          </div>
           <div className="entries">
             {result.value.items.map((d) => (
-              <a key={d.id} className="split editRow" href={web('/studio?id=' + d.id)}>
-                <span>
-                  {labels[d.kind]} / <b>{d.title || '未命名'}</b>
-                </span>
+              <a key={d.id} className="editRow doc-record" href={web('/studio?id=' + d.id)}>
+                <span>{labels[d.kind]}</span>
+                <b>{d.title || '未命名'}</b>
                 <span>
                   {status(d)} <ArrowUpRight />
                 </span>
@@ -354,39 +357,59 @@ function Desk({ site, user }: Props) {
   );
 }
 export default function Studio(props: Props) {
+  const unified = workspace && props.user.github && props.user.portal && props.user.roles.includes('admin');
   const id = query.get('id'),
     kind = query.get('new');
   const doc = useApi<Doc>(id && path === '/studio' ? base + '/' + id : null);
   return (
-    <div className="work">
-      <div className="row">
-        <a href={web('/')}>
-          <ArrowLeft /> {workspace ? '工作区首页' : '官网'}
-        </a>
-        {props.user.roles.some((r) => ['editor', 'publisher'].includes(r)) && (
-          <>
-            <a href={web('/studio')}>全部稿件</a>
-            <a href={web('/studio?media=1')}>素材库</a>
-          </>
-        )}
-        {props.site.features.members && props.user.roles.includes('archivist') && (
-          <a href={web('/archive')}>内部队员档案</a>
-        )}
-        {props.user.roles.includes('admin') && <a href={web('/accounts')}>账号管理</a>}
+    <div className="work fd-studio">
+      <div className="fd-work-index">
+        <a href={web('/')}>← {workspace ? '工作区首页' : '官网'}</a>
+        <nav aria-label="工作区栏目">
+          {props.user.roles.some((r) => r === 'editor' || r === 'publisher') && (
+            <>
+              <a
+                aria-current={path === '/studio' && !query.has('media') ? 'page' : undefined}
+                href={web('/studio')}
+              >
+                全部稿件
+              </a>
+              <a aria-current={query.has('media') ? 'page' : undefined} href={web('/studio?media=1')}>
+                素材库
+              </a>
+            </>
+          )}
+          {props.site.features.members && props.user.roles.includes('archivist') && (
+            <a aria-current={path === '/archive' ? 'page' : undefined} href={web('/archive')}>
+              内部队员档案
+            </a>
+          )}
+          {props.user.roles.includes('admin') && (
+            <a
+              aria-current={path === '/accounts' ? 'page' : undefined}
+              href={unified ? '/manage?tab=accounts' : web('/accounts')}
+            >
+              {unified ? '网站管理' : '账号管理'}
+            </a>
+          )}
+        </nav>
+        {workspace && <a href="/matches">赛事中心 ↗</a>}
       </div>
-      {path === '/accounts' ? (
-        <Accounts />
-      ) : path === '/archive' ? (
-        <Archive />
-      ) : query.has('media') ? (
-        <MediaLibrary publisher={props.user.roles.includes('publisher')} />
-      ) : id && !doc.value ? (
-        <Notice error={doc.error} />
-      ) : doc.value || kind ? (
-        <Editor {...props} initial={doc.value} kind={doc.value?.kind || kind!} />
-      ) : (
-        <Desk {...props} />
-      )}
+      <div className="work-body">
+        {path === '/accounts' ? (
+          <Accounts />
+        ) : path === '/archive' ? (
+          <Archive />
+        ) : query.has('media') ? (
+          <MediaLibrary publisher={props.user.roles.includes('publisher')} />
+        ) : id && !doc.value ? (
+          <Notice error={doc.error} />
+        ) : doc.value || kind ? (
+          <Editor {...props} initial={doc.value} kind={doc.value?.kind || kind!} />
+        ) : (
+          <Desk {...props} />
+        )}
+      </div>
     </div>
   );
 }

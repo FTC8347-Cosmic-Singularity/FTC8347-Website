@@ -1,27 +1,10 @@
 import { series, courseTerms } from './course';
-import { useEffect, useState } from 'react';
-import {
-  Search,
-  ArrowRight,
-  ArrowUpRight,
-  Pin,
-  Plus,
-  FileText,
-  BookOpen,
-  Box,
-  Code2,
-  Pencil,
-  Settings2,
-  LockKeyhole,
-  Accessibility,
-  Wrench,
-  Check,
-} from 'lucide-react';
+import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
+import { Search, ArrowUpRight, Pin, Pencil, SlidersHorizontal, X } from 'lucide-react';
 import type { Entry, PageProps } from './model';
 import { request, type User } from './client';
 import { saveFile, downloadableBlock, isFeishuLink } from './downloads';
 import { usePublicIndex } from './publicIndex';
-import { SectionIcon } from './sectionIcon';
 import { useCopyReceipt, CopyLink, DownloadAction } from './transfers';
 import './resources.css';
 import { lessonFiles } from './lesson';
@@ -42,6 +25,12 @@ const collections = [
   { id: 'technical', label: '技术文档' },
   { id: 'education', label: '公益科普' },
 ] as const;
+const sortOptions = [
+  { id: '', label: '默认排序' },
+  { id: 'date', label: '日期优先' },
+  { id: 'title', label: '按标题' },
+] as const;
+const sheetWidth = '(max-width: 640px)';
 const initial = { collection: '', section: '', q: '', category: '', tag: '', sort: '' };
 type Filter = typeof initial;
 function query(filter: Filter) {
@@ -86,33 +75,26 @@ function ResourceRow({
   const destination = r.path ? '/work' + r.path : r.kind === 'tool' ? '/tool/' + r.id : '/resources/' + r.id;
   const download = extract(r);
   const feishu = isFeishuLink(r.url);
-  const Glyph =
-    r.category === '代码仓库'
-      ? Code2
-      : r.category === 'CAD 模型' || r.category === '3D 打印'
-        ? Box
-        : r.category === '技术教程'
-          ? BookOpen
-          : FileText;
+  const directDownload = r.url?.startsWith('/files/');
+  const external = !directDownload && !download && r.url?.startsWith('https://') && r.kind !== 'tool';
+  const sourceLabel = feishu ? '飞书原文' : r.url?.startsWith('https://github.com/') ? 'GitHub' : '原文';
+  const rowMeta = unique([section, r.category ?? '', r.date ?? '']);
   return (
     <article className="res-row">
       <a className="res-title" href={destination + (r.kind === 'resource' && !r.path ? params : '')}>
-        <span className="res-glyph">
-          <Glyph size={25} aria-hidden />
-        </span>
-        <div>
-          <div className="res-meta">
-            {r.pinned && (
-              <strong>
-                <Pin size={16} /> 置顶
-              </strong>
-            )}
-            {[section, r.category, r.date].filter(Boolean).join(' · ')}
-          </div>
-          <h3>{r.title}</h3>
-          {(r.summary || r.category === 'FAQ') && <p>{r.summary || r.body}</p>}
-          {r.restrictedLink && <p className="res-source-access">{feishu ? '飞书需授权' : '原文需授权'}</p>}
+        <h3>{r.title}</h3>
+        <div className="res-meta">
+          {r.pinned && (
+            <strong>
+              <Pin size={15} aria-hidden /> 置顶
+            </strong>
+          )}
+          <span>{rowMeta.join(' · ')}</span>
+          {r.id === series && <span className="res-reading-label">在线阅读</span>}
+          {r.kind === 'tool' && <span className="res-reading-label">打开工具</span>}
         </div>
+        {(r.summary || r.category === 'FAQ') && <p>{r.summary || r.body}</p>}
+        {r.restrictedLink && <p className="res-source-access">{feishu ? '飞书需授权' : '原文需授权'}</p>}
       </a>
       <div className="res-actions">
         {canEdit && r.kind === 'resource' && !r.path && (
@@ -125,30 +107,23 @@ function ResourceRow({
           id={r.id}
           href={destination}
           title={duplicate ? r.title + ' · ' + r.id : r.title}
+          caption=""
         />
-        {r.url?.startsWith('/files/') ? (
+        {directDownload ? (
           <DownloadAction filename={r.title} href={r.url} />
         ) : download ? (
           <DownloadAction filename={download[1]} generate={() => saveFile(download[1], download[2])} />
-        ) : r.url?.startsWith('https://') && r.kind !== 'tool' ? (
+        ) : external ? (
           <a
             href={r.url}
             target="_blank"
             rel="noopener noreferrer"
-            aria-label={(feishu ? '在飞书查看 · ' : '打开原站 · ') + r.title}
+            aria-label={(sourceLabel === 'GitHub' ? '在 GitHub 查看' : sourceLabel) + ' · ' + r.title}
           >
-            {feishu ? '飞书原文' : '原文'}
-            <ArrowUpRight size={19} />
+            {sourceLabel}
+            <ArrowUpRight size={16} aria-hidden />
           </a>
-        ) : (
-          <a
-            href={destination + (r.kind === 'resource' && !r.path ? params : '')}
-            aria-label={'查看 · ' + r.title}
-          >
-            {r.id === series ? '在线阅读' : '查看'}
-            <ArrowRight size={19} />
-          </a>
-        )}
+        ) : null}
       </div>
     </article>
   );
@@ -163,6 +138,14 @@ export function ResourceShelf({
   const { filter, change } = useFilters(clipboard.clear);
   const { collection, section, category, q, tag, sort } = filter;
   const [role, setRole] = useState('');
+  const [layer, setLayer] = useState<'popover' | 'sheet' | null>(null);
+  const filterId = useId();
+  const search = useRef<HTMLInputElement>(null);
+  const filterTrigger = useRef<HTMLButtonElement>(null);
+  const filterAnchor = useRef<HTMLDivElement>(null);
+  const popover = useRef<HTMLDivElement>(null);
+  const sheet = useRef<HTMLDialogElement>(null);
+  const pressedBackdrop = useRef(false);
   const { rows, pending, failed } = usePublicIndex(!!workspace);
   const extra = rows
     .filter((r) => r.kind === 'resource')
@@ -182,9 +165,48 @@ export function ResourceShelf({
       active = false;
     };
   }, []);
+  useLayoutEffect(() => {
+    if (!layer) return;
+    const dialog = layer === 'sheet' ? sheet.current : null;
+    const media = window.matchMedia(sheetWidth);
+    const closeAndReturn = () => {
+      dialog?.close();
+      setLayer(null);
+      filterTrigger.current?.focus({ preventScroll: true });
+    };
+    if (dialog) dialog.showModal();
+    else popover.current?.querySelector('select')?.focus({ preventScroll: true });
+    const closeOutside = (event: Event) => {
+      if (event.target instanceof Node && !filterAnchor.current?.contains(event.target)) setLayer(null);
+    };
+    const escape = (event: KeyboardEvent) => {
+      if (event.key === 'Escape' && !event.defaultPrevented) {
+        event.preventDefault();
+        closeAndReturn();
+      }
+    };
+    if (!dialog) {
+      document.addEventListener('click', closeOutside);
+      document.addEventListener('focusin', closeOutside);
+      document.addEventListener('keydown', escape);
+    }
+    media.addEventListener('change', closeAndReturn);
+    return () => {
+      dialog?.close();
+      document.removeEventListener('click', closeOutside);
+      document.removeEventListener('focusin', closeOutside);
+      document.removeEventListener('keydown', escape);
+      media.removeEventListener('change', closeAndReturn);
+    };
+  }, [layer]);
+  function closeFilters() {
+    sheet.current?.close();
+    setLayer(null);
+    filterTrigger.current?.focus({ preventScroll: true });
+  }
   const resetAndFocus = () => {
     change(initial);
-    document.querySelector<HTMLInputElement>('.res-query input')?.focus({ preventScroll: true });
+    search.current?.focus({ preventScroll: true });
   };
   const canEdit = role === 'admin' || role === 'editor';
   const resources: Resource[] = [
@@ -240,168 +262,233 @@ export function ResourceShelf({
     );
   const titleCounts = new Map<string, number>();
   for (const item of results) titleCounts.set(item.title, (titleCounts.get(item.title) ?? 0) + 1);
-  return (
+  const active = [
+    { key: 'section', label: section && (bins.find((bin) => bin.id === section)?.name ?? section) },
+    { key: 'category', label: category && '类型 ' + category },
+    { key: 'tag', label: tag && '标签 ' + tag },
+    { key: 'sort', label: sort && (sortOptions.find((option) => option.id === sort)?.label ?? sort) },
+  ].filter(({ label }) => label);
+  const fields = (
     <>
-      {items.some((item) => item.kind === 'tool' && item.id === 'rubber-band') && (
-        <section className="resource-intro" aria-labelledby="resource-intro-heading">
-          <div>
-            <h2 id="resource-intro-heading">皮筋轮廓生成器</h2>
-            <p>拖动带轮或输入尺寸，生成可导入 CAD 的 DXF。</p>
-            <a className="btn signal" href="/tool/rubber-band">
-              在线试用皮筋生成器 <ArrowUpRight size={20} aria-hidden />
-            </a>
-          </div>
-          <img src="/assembly-pulley.webp" alt="" width={1360} height={612} />
-        </section>
-      )}
-      <fieldset className="res-collection" aria-label="按用途浏览">
-        {collections.map(({ id, label }) => (
-          <label className="choice" key={id}>
-            <input
-              type="radio"
-              name="resource-collection"
-              checked={collection === id}
-              onChange={() => change({ collection: id, section: '', category: '', tag: '' })}
-            />
-            {id === 'technical' ? (
-              <Wrench size={19} aria-hidden />
-            ) : id === 'education' ? (
-              <Accessibility size={19} aria-hidden />
-            ) : (
-              <BookOpen size={19} aria-hidden />
-            )}
-            <span>{label}</span>
-            <Check className="res-check" size={16} aria-hidden />
-          </label>
-        ))}
-      </fieldset>
-      <div className="res-library">
-        <aside>
-          <div role="group" aria-label="资料分区" className="res-bins">
-            {bins.map(({ id, name }) => {
-              return (
-                <button
-                  key={id}
-                  aria-pressed={section === id}
-                  onClick={() => change({ section: id, category: '', tag: '' })}
-                >
-                  <SectionIcon id={id} size={22} />
-                  <span>{name}</span>
-                  <b>
-                    {id ? collectionItems.filter((r) => sectionOf(r) === id).length : collectionItems.length}
-                  </b>
-                </button>
-              );
-            })}
-          </div>
-          <div className="res-ops">
-            {canEdit && (
-              <>
-                <a
-                  className="btn"
-                  href={manage + '&new=1' + (byId.has(section) ? '&section=' + section : '')}
-                >
-                  <Plus size={20} />
-                  新建资料
-                </a>
-                <a href={manage}>
-                  <Settings2 size={20} />
-                  {role === 'admin' ? '管理资料与分区' : '管理资料'}
-                </a>
-              </>
-            )}
-            {workspace && (
-              <a href="/work/resources?team=1">
-                <LockKeyhole size={20} />
-                队内资料
-              </a>
-            )}
-            <a href="/community/contribute?ref=resources">
-              <ArrowUpRight size={20} />
-              投稿资料
-            </a>
-          </div>
-        </aside>
-        <div className="res-main" aria-busy={pending}>
-          <div className="res-find" role="search">
-            <label className="res-query">
-              <Search size={22} />
-              <input
-                type="search"
-                aria-label="搜索资料"
-                placeholder="搜索资料、代码、关键词"
-                maxLength={120}
-                value={q}
-                onChange={(e) => change({ q: e.target.value })}
-              />
-            </label>
-            <select
-              aria-label="资料类型"
-              value={category}
-              onChange={(e) => change({ category: e.target.value })}
-            >
-              <option value="">全部类型</option>
-              {categories.map((v) => (
-                <option key={v}>{v}</option>
-              ))}
-            </select>
-            <select aria-label="资料标签" value={tag} onChange={(e) => change({ tag: e.target.value })}>
-              <option value="">全部标签</option>
-              {tags.map((v) => (
-                <option key={v}>{v}</option>
-              ))}
-            </select>
-          </div>
-          <div className="res-count">
-            <h2 className="result-count">
-              <span role="status">{results.length} 条资料</span>
-            </h2>
-            <CopyLink
-              clipboard={clipboard}
-              id="$filters"
-              title="当前资料列表"
-              href={'/resources' + query(filter)}
-              caption="分享列表"
-            />
-            {(q || category || tag || section || sort || collection) && (
-              <button onClick={resetAndFocus}>清除筛选</button>
-            )}
-            <select value={sort} aria-label="排列方式" onChange={(e) => change({ sort: e.target.value })}>
-              <option value="">默认排序</option>
-              <option value="date">日期优先</option>
-              <option value="title">按标题</option>
-            </select>
-          </div>
-          {failed && <p role="alert">工作区资料暂时未载入，请稍后刷新。</p>}
-          {!pending && !results.length && (
-            <div className="res-empty">
-              <h3>{!group.length ? '这个分类还没有资料' : '没有匹配的资料'}</h3>
-              <button className="btn ink" onClick={resetAndFocus}>
-                查看全部资料
-              </button>
-            </div>
-          )}
-          {results.map((r) => (
-            <ResourceRow
-              key={r.id}
-              r={r}
-              duplicate={titleCounts.get(r.title)! > 1}
-              section={byId.get(r.section ?? '') ?? '通用资料'}
-              canEdit={canEdit}
-              params={query(filter)}
-              clipboard={clipboard}
-            />
-          ))}
-          <div className="row res-foot">
-            <a href="/community/question?ref=resources">
-              向战队提问 <ArrowUpRight size={19} />
-            </a>
-            <a href="/tool">
-              开源工具 <ArrowUpRight size={19} />
-            </a>
-          </div>
-        </div>
+      <div className="res-filter-heading">
+        <h2 id={filterId + '-title'}>更多筛选</h2>
+        <button type="button" className="res-icon-button" onClick={closeFilters} aria-label="关闭筛选">
+          <X size={20} aria-hidden />
+        </button>
+      </div>
+      <div className="res-filter-fields">
+        <label>
+          资料分区
+          <select
+            value={section}
+            onChange={(e) => change({ section: e.target.value, category: '', tag: '' })}
+          >
+            {bins.map(({ id, name }) => (
+              <option key={id} value={id}>
+                {id
+                  ? name + '（' + collectionItems.filter((item) => sectionOf(item) === id).length + '）'
+                  : name}
+              </option>
+            ))}
+            {section && !bins.some(({ id }) => id === section) && <option value={section}>{section}</option>}
+          </select>
+        </label>
+        <label>
+          资料类型
+          <select value={category} onChange={(e) => change({ category: e.target.value })}>
+            <option value="">全部类型</option>
+            {categories.map((value) => (
+              <option key={value}>{value}</option>
+            ))}
+          </select>
+        </label>
+        <label>
+          资料标签
+          <select value={tag} onChange={(e) => change({ tag: e.target.value })}>
+            <option value="">全部标签</option>
+            {tags.map((value) => (
+              <option key={value}>{value}</option>
+            ))}
+          </select>
+        </label>
+        <label>
+          排列方式
+          <select value={sort} onChange={(e) => change({ sort: e.target.value })}>
+            {sortOptions.map(({ id, label }) => (
+              <option key={id} value={id}>
+                {label}
+              </option>
+            ))}
+            {sort && !sortOptions.some(({ id }) => id === sort) && <option value={sort}>{sort}</option>}
+          </select>
+        </label>
       </div>
     </>
+  );
+  return (
+    <div className="res-shelf">
+      <div className="res-toolbar">
+        <div className="res-query" role="search" aria-label="资料库">
+          <Search size={19} aria-hidden />
+          <input
+            ref={search}
+            type="search"
+            aria-label="搜索资料"
+            placeholder="搜索资料"
+            maxLength={120}
+            value={q}
+            onChange={(e) => change({ q: e.target.value })}
+          />
+          {q && (
+            <button
+              type="button"
+              className="res-icon-button"
+              aria-label="清空搜索"
+              onClick={() => {
+                change({ q: '' });
+                search.current?.focus({ preventScroll: true });
+              }}
+            >
+              <X size={18} aria-hidden />
+            </button>
+          )}
+        </div>
+        <fieldset className="res-collections" aria-label="按用途浏览">
+          {collections.map(({ id, label }) => (
+            <label key={id}>
+              <input
+                type="radio"
+                name="resource-collection"
+                checked={collection === id}
+                onChange={() => change({ collection: id, section: '', category: '', tag: '' })}
+              />
+              {label}
+            </label>
+          ))}
+        </fieldset>
+        <div className="res-filter-anchor" ref={filterAnchor}>
+          <button
+            type="button"
+            className="res-filter-trigger"
+            ref={filterTrigger}
+            aria-haspopup="dialog"
+            aria-expanded={!!layer}
+            aria-controls={layer ? filterId : undefined}
+            onClick={() => {
+              if (layer) closeFilters();
+              else setLayer(window.matchMedia(sheetWidth).matches ? 'sheet' : 'popover');
+            }}
+          >
+            <SlidersHorizontal size={19} aria-hidden />
+            更多筛选
+          </button>
+          {layer === 'popover' && (
+            <div
+              className="res-filter-panel"
+              ref={popover}
+              id={filterId}
+              role="dialog"
+              aria-labelledby={filterId + '-title'}
+            >
+              {fields}
+            </div>
+          )}
+          {layer === 'sheet' && (
+            <dialog
+              className="res-filter-panel res-filter-sheet"
+              ref={sheet}
+              id={filterId}
+              aria-labelledby={filterId + '-title'}
+              onCancel={(event) => {
+                event.preventDefault();
+                closeFilters();
+              }}
+              onPointerDown={(event) => {
+                pressedBackdrop.current = event.target === event.currentTarget;
+              }}
+              onClick={(event) => {
+                if (pressedBackdrop.current && event.target === event.currentTarget) closeFilters();
+                pressedBackdrop.current = false;
+              }}
+            >
+              <div className="res-sheet-content">{fields}</div>
+            </dialog>
+          )}
+        </div>
+      </div>
+      {active.length > 0 && (
+        <ul className="res-active" aria-label="当前筛选">
+          {active.map(({ key, label }) => (
+            <li key={key}>
+              <button
+                type="button"
+                aria-label={'移除' + label}
+                onClick={() => {
+                  change({ [key]: '' });
+                  filterTrigger.current?.focus({ preventScroll: true });
+                }}
+              >
+                {label}
+                <X size={16} aria-hidden />
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+      <div className="res-list-bar">
+        {(results.length > 0 || pending) && (
+          <strong role="status">{pending ? '正在加载资料' : results.length + ' 条资料'}</strong>
+        )}
+        <div className="res-list-links">
+          {results.length > 0 && (q || collection || active.length > 0) && (
+            <button type="button" onClick={resetAndFocus}>
+              清除筛选
+            </button>
+          )}
+          {canEdit && (
+            <>
+              <a href={manage + '&new=1' + (byId.has(section) ? '&section=' + section : '')}>新建资料</a>
+              <a href={manage}>{role === 'admin' ? '管理资料与分区' : '管理资料'}</a>
+            </>
+          )}
+          {workspace && <a href="/work/resources?team=1">队内资料</a>}
+          <a href="/community/contribute?ref=resources">投稿资料</a>
+          <CopyLink
+            clipboard={clipboard}
+            id="$filters"
+            title="当前资料列表"
+            href={'/resources' + query(filter)}
+            caption="分享列表"
+          />
+        </div>
+      </div>
+      {failed && <p role="alert">工作区资料暂时未载入，请稍后刷新。</p>}
+      <section className="res-results" aria-label="资料列表" aria-busy={pending}>
+        {!pending && !results.length && (
+          <div className="res-empty">
+            <p role="status">{group.length ? '没有匹配的资料' : '这个分类还没有资料'}</p>
+            <button className="btn ink" onClick={resetAndFocus}>
+              查看全部资料
+            </button>
+          </div>
+        )}
+        {results.map((r) => (
+          <ResourceRow
+            key={r.id}
+            r={r}
+            duplicate={titleCounts.get(r.title)! > 1}
+            section={byId.get(r.section ?? '') ?? '通用资料'}
+            canEdit={canEdit}
+            params={query(filter)}
+            clipboard={clipboard}
+          />
+        ))}
+      </section>
+      <div className="res-related">
+        <a href="/community/question?ref=resources">向战队提问</a>
+        <a href="/tool">开源工具</a>
+        {items.some((i) => i.id === 'rubber-band') && <a href="/tool/rubber-band">试用皮筋生成器</a>}
+      </div>
+    </div>
   );
 }

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useLayoutEffect, useEffect, useRef, useState } from 'react';
 import { ChevronLeft, ChevronRight, Maximize, Minimize, Search } from 'lucide-react';
 import raw from './mechanics.json';
 import './course.css';
@@ -25,6 +25,20 @@ export function Course() {
     [wide, expand] = useState(false),
     [failed, error] = useState('');
   const frame = useRef<HTMLDivElement>(null);
+  const viewer = useRef<HTMLDialogElement>(null);
+  const restore = useRef(false);
+  useLayoutEffect(() => {
+    const dialog = viewer.current;
+    if (dialog) {
+      dialog.showModal();
+      restore.current = true;
+      return () => dialog.close();
+    }
+    if (restore.current) {
+      frame.current?.querySelector('button')?.focus({ preventScroll: true });
+      restore.current = false;
+    }
+  }, [wide]);
   const index = lessons.indexOf(lesson);
   const src = '/mech/' + lesson.id + '-' + page + '.webp';
   function go(next: typeof lesson, n = 1) {
@@ -32,7 +46,7 @@ export function Course() {
     set({ lesson: next, page: n });
     error('');
     history.replaceState(history.state, '', '#lesson=' + next.id + '&page=' + n);
-    if (next !== lesson) frame.current?.scrollIntoView({ block: 'nearest' });
+    if (!wide && next !== lesson) frame.current?.scrollIntoView({ block: 'nearest' });
   }
   function turn(delta: number) {
     const n = page + delta;
@@ -43,6 +57,9 @@ export function Course() {
   useEffect(() => {
     function keys(e: KeyboardEvent) {
       if (
+        e.defaultPrevented ||
+        (!wide && document.querySelector('dialog[open]')) ||
+        e.target instanceof HTMLTextAreaElement ||
         e.altKey ||
         e.ctrlKey ||
         e.metaKey ||
@@ -50,7 +67,6 @@ export function Course() {
         e.target instanceof HTMLSelectElement
       )
         return;
-      if (e.key === 'Escape') expand(false);
       if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
         e.preventDefault();
         turn(e.key === 'ArrowLeft' ? -1 : 1);
@@ -66,6 +82,45 @@ export function Course() {
   });
   const matches = lessons.filter((l) =>
     (l.id + ' ' + l.title).toLowerCase().includes(q.trim().toLowerCase()),
+  );
+  const stage = (
+    <div className={'course-stage' + (wide ? ' wide' : '')}>
+      <div className="course-bar">
+        <strong aria-live="polite">
+          {lesson.id}　{lesson.title}
+        </strong>
+        <button type="button" aria-label={wide ? '退出大图' : '大图阅读'} onClick={() => expand(!wide)}>
+          {wide ? <Minimize /> : <Maximize />}
+        </button>
+      </div>
+      <div className="course-screen">
+        {failed === src ? (
+          <button onClick={() => error('')}>加载失败，重新读取</button>
+        ) : (
+          <img key={src} src={src} onError={() => error(src)} alt={lesson.title + ' · 第 ' + page + ' 页'} />
+        )}
+      </div>
+      <div className="course-bar">
+        <button disabled={!index && page === 1} onClick={() => turn(-1)}>
+          <ChevronLeft />
+          {page === 1 && index ? '上一讲' : '上一页'}
+        </button>
+        <label>
+          <select aria-label="选择页码" value={page} onChange={(e) => go(lesson, Number(e.target.value))}>
+            {Array.from({ length: lesson.pages }, (_, i) => (
+              <option key={i} value={i + 1}>
+                {i + 1}
+              </option>
+            ))}
+          </select>{' '}
+          共 {lesson.pages} 页
+        </label>
+        <button disabled={index === lessons.length - 1 && page === lesson.pages} onClick={() => turn(1)}>
+          {page === lesson.pages && index !== lessons.length - 1 ? '下一讲' : '下一页'}
+          <ChevronRight />
+        </button>
+      </div>
+    </div>
   );
   return (
     <section aria-label="机械组课程" className="course">
@@ -100,48 +155,22 @@ export function Course() {
           {!matches.length && <p>没有匹配的讲义</p>}
         </div>
       </div>
-      <div ref={frame} className={'course-stage' + (wide ? ' wide' : '')}>
-        <div className="course-bar">
-          <strong>
-            {lesson.id}　{lesson.title}
-          </strong>
-          <button type="button" aria-label={wide ? '退出大图' : '大图阅读'} onClick={() => expand(!wide)}>
-            {wide ? <Minimize /> : <Maximize />}
-          </button>
-        </div>
-        <div className="course-screen">
-          {failed === src ? (
-            <button onClick={() => error('')}>加载失败，重新读取</button>
-          ) : (
-            <img
-              key={src}
-              src={src}
-              onError={() => error(src)}
-              alt={lesson.title + ' · 第 ' + page + ' 页'}
-            />
-          )}
-        </div>
-        <div className="course-bar">
-          <button disabled={!index && page === 1} onClick={() => turn(-1)}>
-            <ChevronLeft />
-            {page === 1 && index ? '上一讲' : '上一页'}
-          </button>
-          <label>
-            <select aria-label="选择页码" value={page} onChange={(e) => go(lesson, Number(e.target.value))}>
-              {Array.from({ length: lesson.pages }, (_, i) => (
-                <option key={i} value={i + 1}>
-                  {i + 1}
-                </option>
-              ))}
-            </select>{' '}
-            / {lesson.pages}
-          </label>
-          <button disabled={index === lessons.length - 1 && page === lesson.pages} onClick={() => turn(1)}>
-            {page === lesson.pages && index !== lessons.length - 1 ? '下一讲' : '下一页'}
-            <ChevronRight />
-          </button>
-        </div>
+      <div className="course-inline" ref={frame}>
+        {!wide && stage}
       </div>
+      {wide && (
+        <dialog
+          className="course-dialog"
+          ref={viewer}
+          aria-label="讲义大图"
+          onCancel={(event) => {
+            event.preventDefault();
+            expand(false);
+          }}
+        >
+          {stage}
+        </dialog>
+      )}
     </section>
   );
 }

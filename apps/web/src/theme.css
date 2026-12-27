@@ -10,13 +10,21 @@
 
 :root {
   font-family: Arial, 'Microsoft YaHei', 'PingFang SC', sans-serif;
-  color: #101114;
+  color: var(--ink);
   text-rendering: optimizeLegibility;
-  background: #f3f4f6;
+  --paper: #0b0d11;
+  --surface: #16191f;
+  color-scheme: dark;
+  --wash: #252930;
+  --exit: 160ms;
+  --enter: 240ms;
+  --reveal: 620ms;
+  --shutter: cubic-bezier(0.68, 0, 0.2, 1);
+  background: var(--paper);
   --fire: #ff422e;
-  --lit: #ff7057;
-  --accent-ink: #aa200f;
-  --tint: #ffdfd5;
+  --panel-accent: #aa200f;
+  --accent-ink: #ff806c;
+  --tint: #522622;
 
   --machine: url('/eclipse-drive-small.webp');
   --gutter: max(5.8vw, (100vw - 1550px) / 2);
@@ -24,10 +32,10 @@
   --ease: cubic-bezier(0.18, 0.8, 0.24, 1);
   --ack: 100ms;
   accent-color: var(--accent-ink);
-  --dark: #0b0d11;
-  --line: #c7cace;
+  --ink: #f4f5f6;
+  --line: #3a3e46;
   --display: Saira, 'Barlow Condensed', Impact, sans-serif;
-  --cut: polygon(0 0, 100% 0, 100% calc(100% - 12px), calc(100% - 12px) 100%, 0 100%);
+  --danger: #ffac9a;
   scroll-behavior: smooth;
 }
 * {
@@ -44,6 +52,7 @@ p {
 body {
   min-width: 0;
   overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
 }
 button,
 a,
@@ -68,8 +77,8 @@ a {
 }
 button:disabled {
   cursor: not-allowed;
-  color: #474c54;
-  background: #dce0e5;
+  color: #c6c8cd;
+  background: var(--wash);
   border-color: #a2a7ae;
 }
 svg {
@@ -95,7 +104,7 @@ summary:hover {
 }
 ::selection {
   background: var(--fire);
-  color: #090b0f;
+  color: var(--paper);
 }
 main {
   min-height: calc(100svh - var(--header) - 140px);
@@ -145,7 +154,7 @@ nav,
   padding: 11px 24px;
   font-weight: 700;
   background: var(--fire);
-  color: #0b0a09;
+  color: var(--paper);
   gap: 22px;
   justify-content: center;
   position: relative;
@@ -156,24 +165,24 @@ nav,
   clip-path: none;
 }
 .btn:hover {
-  background: var(--lit);
-  color: black;
+  background: var(--accent-ink);
+  color: var(--paper);
 }
 .btn:active,
 .icon:active {
   box-shadow: inset 0 0 0 2px currentColor;
 }
 .btn:disabled {
-  background: #dce0e5;
-  color: #343941;
+  background: var(--wash);
+  color: #c6c8cd;
   box-shadow: none;
 }
 .btn.ink {
-  background: var(--dark);
-  color: white;
+  background: var(--ink);
+  color: var(--paper);
 }
 .btn.ink:hover {
-  background: #32363e;
+  background: #ffcec1;
 }
 .btn.glass,
 .btn.outline {
@@ -184,16 +193,16 @@ nav,
 }
 .btn.outline {
   background: none;
-  border-color: var(--dark);
-  color: var(--dark);
+  border-color: var(--ink);
+  color: var(--ink);
 }
 .btn.glass:hover,
 .account:hover {
-  background: white;
-  color: black;
+  background: var(--ink);
+  color: var(--paper);
 }
 .btn.outline:hover {
-  background: #e3e3df;
+  background: var(--wash);
 }
 .choice {
   position: relative;
@@ -225,8 +234,8 @@ nav,
   visibility: hidden;
 }
 .choice:has(:checked) {
-  background: var(--dark);
-  color: white;
+  background: var(--ink);
+  color: var(--paper);
 }
 .choice:has(:checked) .res-check {
   visibility: visible;
@@ -279,11 +288,11 @@ h2 {
   border-bottom: 1px solid var(--line);
 }
 .entries {
-  border-top: 2px solid black;
+  border-top: 2px solid var(--ink);
   margin: 22px 0;
 }
 .entry:hover {
-  background: #fff;
+  background: var(--surface);
   box-shadow: inset 4px 0 var(--fire);
 }
 .stamp {
@@ -325,8 +334,8 @@ p,
   padding-left: 20px;
 }
 .code {
-  background: #171a1e;
-  color: white;
+  background: var(--ink);
+  color: var(--paper);
   font: 1rem/1.65 monospace;
   padding: 22px;
   white-space: pre-wrap;
@@ -368,12 +377,12 @@ textarea {
   border: 1px solid #868990;
   padding: 12px 14px;
   min-height: 48px;
-  background: white;
+  background: var(--surface);
   max-width: 100%;
 }
 input::placeholder,
 textarea::placeholder {
-  color: #373a3e;
+  color: #bfc2c8;
 }
 label {
   display: grid;
@@ -395,7 +404,7 @@ dialog {
   width: min(92vw, 630px);
   padding: 0;
   border: none;
-  background: white;
+  background: var(--surface);
   overscroll-behavior: contain;
   box-shadow: 0 24px 90px #06090e44;
   color: inherit;
@@ -407,7 +416,6 @@ dialog::backdrop {
 .modal {
   padding: 0 clamp(20px, 4vw, 40px) clamp(20px, 4vw, 40px);
   grid-template-columns: minmax(0, 1fr);
-  animation: slide 0.22s var(--ease);
 }
 .modal .navitem > a {
   min-height: 38px;
@@ -434,16 +442,60 @@ dialog::backdrop {
   justify-content: center;
 }
 [role='alert'] {
-  color: #9e2200;
+  color: var(--danger);
   font-weight: bold;
 }
 body:has(dialog[open]) {
   overflow: hidden;
 }
-@keyframes slide {
+dialog[open] {
+  animation: reveal-sheet var(--enter) var(--ease);
+}
+dialog[open]::backdrop {
+  animation: shade-in var(--exit) ease-out;
+}
+@keyframes shade-in {
   from {
-    transform: translateY(10px);
-    opacity: 0.7;
+    opacity: 0;
+  }
+}
+@keyframes reveal-sheet {
+  from {
+    clip-path: inset(0 0 24% 0);
+    opacity: 0.45;
+  }
+}
+:where(p, li) {
+  text-wrap: pretty;
+}
+:where(h1, h2, h3) {
+  text-wrap: balance;
+}
+:where(button, a, summary, input, select, textarea) {
+  scroll-margin-block: 12px;
+}
+:where(input, textarea, select):not([type='radio'], [type='checkbox'], [type='range']) {
+  border-color: #777974;
+  transition:
+    border-color var(--ack),
+    box-shadow var(--ack);
+}
+:where(input, textarea, select):hover {
+  border-color: var(--ink);
+}
+:where(a, button):focus-visible {
+  z-index: 1;
+}
+@media (prefers-contrast: more) {
+  :root {
+    --line: currentColor;
+    --accent-ink: #ffb3a4;
+  }
+}
+@media (forced-colors: active) {
+  .choice:has(:checked) {
+    outline: 2px solid Highlight;
+    outline-offset: -4px;
   }
 }
 @media (max-width: 960px) {
@@ -509,7 +561,7 @@ body:has(dialog[open]) {
   display: grid;
   place-items: center;
   min-height: 100svh;
-  background: var(--dark);
+  background: var(--paper);
 }
 .boot img {
   width: 76px;

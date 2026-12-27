@@ -22,14 +22,19 @@ export async function checkMotion(page) {
   await pause.click();
   const pixels = () => canvas.evaluate((c) => c.toDataURL());
   assert.ok(await core.isDisabled());
+  const dial = page.locator('.drive .dial');
+  const rotation = await dial.getAttribute('transform');
   const before = await pixels();
   await delay(180);
   assert.ok(before === (await pixels()), 'paused ring moved');
+  assert.equal(await dial.getAttribute('transform'), rotation);
   await page.getByRole('button', { name: '播放轨道动画' }).click();
   await delay(250);
   assert.ok(before !== (await pixels()), 'ring did not resume');
+  assert.notEqual(await dial.getAttribute('transform'), rotation);
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await canvas.waitFor({ state: 'detached' });
+  await page.waitForFunction(() => !document.querySelector('.drive .dial')?.hasAttribute('transform'));
 }
 
 export async function checkWorkBench(page, go) {
@@ -97,6 +102,19 @@ export async function checkWorkBench(page, go) {
   await after.check();
   assert.equal(await shape.count(), 1);
   assert.equal(await value(), 199);
+  await page.evaluate(() =>
+    Object.defineProperty(navigator, 'clipboard', { configurable: true, value: undefined }),
+  );
+  await page.getByRole('button', { name: '复制链接 · 当前尺寸' }).click();
+  const link = await page.getByLabel('当前尺寸的链接').inputValue();
+  assert.equal(new URL(link).searchParams.get('distance'), '199');
+  await go(new URL(link).pathname + new URL(link).search);
+  assert.equal(await control.inputValue(), '199');
+  await go('/tool/rubber-band?left=200&distance=-10&right=25.5&thickness=5');
+  assert.equal(await control.inputValue(), original);
+  assert.equal(await page.locator('#belt-left').inputValue(), '80');
+  assert.equal(await page.locator('#belt-right').inputValue(), '48');
+  assert.equal(await page.locator('#belt-thickness').inputValue(), '5');
   const source = page.waitForEvent('download');
   await page.getByRole('button', { name: '下载 · beltGeometry.ts' }).click();
   const sourceDownload = await source;
@@ -156,6 +174,28 @@ export async function checkCatalog(page, go, baseURL) {
     const choices = page.locator('.eng-stages button');
     for (const i of [2, 0, 1, 2]) await choices.nth(i).click();
     assert.equal(new URL(page.url()).searchParams.get('part'), 'example-shooter');
+    const original = page.viewportSize();
+    for (const [width, zoom] of [
+      [original.width, 1],
+      [320, 1],
+      [390, 1.25],
+      [768, 1.5],
+      [1440, 1.25],
+    ]) {
+      await page.setViewportSize({ ...original, width });
+      await page.locator('.eng-stages').evaluate((el, z) => (el.style.zoom = String(z)), zoom);
+      for (const i of [0, 2]) await choices.nth(i).click();
+      await page.waitForFunction(() => {
+        const bar = document.querySelector('.eng-stages .selection-line').getBoundingClientRect();
+        const active = document.querySelector('.eng-stages [aria-pressed=true]').getBoundingClientRect();
+        return (
+          Math.abs(bar.left - active.left) < 1.6 &&
+          Math.abs(bar.right - active.right) < 1.6 &&
+          Math.abs(bar.bottom - active.bottom) < 1.6
+        );
+      });
+    }
+    await page.setViewportSize(original);
     await page.reload();
     await page.locator('.eng-stages button[aria-pressed=true]').filter({ hasText: 'Shooter' }).waitFor();
     await page.getByRole('button', { name: '演示轨迹' }).click();
@@ -169,9 +209,10 @@ export async function checkCatalog(page, go, baseURL) {
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await page.locator('animateMotion').waitFor({ state: 'detached' });
     await go('/search');
-    await page.getByLabel('关键词').fill('连接板  OpenSCAD');
+    await page.getByRole('searchbox', { name: '关键词' }).fill('连接板  OpenSCAD');
     await page.getByLabel('搜索栏目').selectOption('resources');
     assert.equal(await page.locator('.site-find .entry').count(), 1);
+    assert.ok((await page.locator('.site-find .entry mark').count()) >= 2);
     const url = page.url();
     await page.locator('.site-find .entry').first().click();
     await page.waitForURL('**/resources/hole-spacing');

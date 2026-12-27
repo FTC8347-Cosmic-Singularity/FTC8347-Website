@@ -172,30 +172,29 @@ function Submission({ slug, items }: PageProps) {
     </section>
   );
 }
+const topics = [
+  ['参与战队', 'join', 'event', 'workshop'],
+  ['交流与合作', 'question', 'partner', 'sponsor', 'merch'],
+  ['留言与投稿', 'message', 'contribute', 'feedback'],
+];
 export function Community(props: PageProps & { wall: Wall[] }) {
   if (Object.hasOwn(forms, props.slug)) return <Submission {...props} />;
   return (
     <>
-      <section className="piece">
-        <a href="/community/engineering" className="port-call">
-          <div>
-            <h2>提出一个工程问题</h2>
-            <p>告诉我们遇到困难的场景和目前的解决办法。</p>
-          </div>
-          <ArrowUpRight size={36} aria-hidden />
-        </a>
-        <div className="port-directory">
-          {Object.entries(forms)
-            .filter(([k]) => k !== 'engineering')
-            .map(([k, [t]]) => (
-              <a href={'/community/' + k} key={k}>
-                {t}
+      <div className="fd-paths">
+        {[['工程协作', 'engineering'], ...topics].map(([heading, ...options]) => (
+          <section key={heading}>
+            <h2>{heading}</h2>
+            {options.map((key) => (
+              <a key={key} href={'/community/' + key}>
+                {forms[key][0]}
                 <ArrowUpRight />
               </a>
             ))}
-        </div>
-      </section>
-      <section className="piece">
+          </section>
+        ))}
+      </div>
+      <section className="fd-replies">
         <h2>留言与问答</h2>
         {props.wall.length ? (
           props.wall.map((w) => (

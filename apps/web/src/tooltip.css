@@ -1,0 +1,22 @@
+.anchor-tooltip {
+  position: fixed;
+  z-index: 20;
+  box-sizing: border-box;
+  padding: 6px 10px;
+  border: 1px solid #656970;
+  border-radius: 4px;
+  background: #15171b;
+  color: #fff;
+  font-size: 1rem;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+  text-align: start;
+}
+
+@media (forced-colors: active) {
+  .anchor-tooltip {
+    border-color: CanvasText;
+    background: Canvas;
+    color: CanvasText;
+  }
+}

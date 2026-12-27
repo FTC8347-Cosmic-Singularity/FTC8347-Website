@@ -1,17 +1,29 @@
 /* The persistent frame stays still. Only the current link and its indicator change. */
-header,
-footer {
-  background: var(--dark);
-  color: #fff;
-}
 header {
   position: relative;
   z-index: 4;
+  background: var(--paper);
+  color: var(--ink);
+  border-bottom: 1px solid var(--line);
 }
-header.over {
-  position: absolute;
-  inset: 0 0 auto;
-  background: linear-gradient(#08090de8, #08090da3);
+footer {
+  background: var(--ink);
+  color: var(--paper);
+}
+.skip-content {
+  position: fixed;
+  left: 12px;
+  top: 12px;
+  background: var(--surface);
+  padding: 14px;
+  z-index: 10;
+  transform: translateY(-160%);
+}
+.skip-content:focus {
+  transform: none;
+}
+#content:focus {
+  outline: none;
 }
 .top {
   height: var(--header);
@@ -20,9 +32,43 @@ header.over {
   width: calc(100% - 2 * var(--gutter));
   gap: 22px;
 }
-.over .top {
-  border-bottom: 1px solid #ffffff38;
+header .brand,
+header .brand:hover {
+  color: var(--ink);
 }
+footer .brand img:not([data-orbit]),
+header .brand img:not([data-orbit]) {
+  background: var(--surface);
+  padding: 4px;
+}
+header .tools .account {
+  border-color: transparent;
+}
+header .tools .account:hover {
+  background: var(--wash);
+}
+header .tools {
+  gap: 4px;
+}
+header .tools .icon:hover {
+  color: var(--accent-ink);
+}
+header .port-menu,
+header .hamburger {
+  background: var(--ink);
+  color: var(--paper);
+  min-width: 48px;
+}
+header :is(.port-menu, .hamburger):hover {
+  color: var(--panel-accent);
+}
+header.over {
+  border-bottom: 0;
+}
+.over .top {
+  box-shadow: 0 1px var(--line);
+}
+
 .brand {
   gap: 8px;
   font: 900 2.15rem/1 var(--display);
@@ -30,7 +76,7 @@ header.over {
   letter-spacing: -0.055em;
   white-space: nowrap;
   transform: skew(-7deg);
-  color: #fff;
+  color: var(--paper);
 }
 .brand img {
   width: 56px;
@@ -39,9 +85,9 @@ header.over {
   transform: skew(7deg);
 }
 .brand:hover {
-  color: white;
+  color: var(--paper);
 }
-nav {
+header nav {
   height: 100%;
   gap: clamp(18px, 2.28vw, 46px);
 }
@@ -58,10 +104,14 @@ nav {
   font-weight: 600;
   white-space: nowrap;
 }
+.navitem details > div a:hover,
+.mast a:hover {
+  color: var(--panel-accent);
+}
 .navitem details > div {
   position: absolute;
-  background: #121418;
-  color: white;
+  background: var(--ink);
+  color: var(--paper);
   padding: 18px;
   display: grid;
   gap: 18px;
@@ -70,8 +120,8 @@ nav {
   top: 100%;
   z-index: 3;
 }
-:where(header, footer) :is(a, button, summary):hover {
-  color: var(--lit);
+:where(footer) :is(a, button, summary):hover {
+  color: var(--panel-accent);
 }
 nav .navitem > a::after {
   content: '';
@@ -79,17 +129,18 @@ nav .navitem > a::after {
   inset: auto 0 -1px;
   height: 4px;
   background: var(--fire);
-  transform: skew(-30deg) scaleX(0);
+  clip-path: polygon(2px 0, 100% 0, calc(100% - 2px) 100%, 0 100%);
+  transform: scaleX(0);
   transform-origin: left;
   transition: transform 0.22s var(--ease);
 }
 nav .navitem > a[aria-current],
 nav .navitem > a:hover {
-  color: var(--lit);
+  color: var(--accent-ink);
 }
 nav .navitem > a[aria-current]::after,
 nav .navitem > a:hover::after {
-  transform: skew(-30deg);
+  transform: scaleX(1);
 }
 .tools {
   gap: clamp(8px, 1.2vw, 22px);
@@ -102,11 +153,11 @@ nav .navitem > a:hover::after {
   border: 1px solid #ffffff69;
 }
 .tools .account:hover {
-  color: var(--dark);
-  background: white;
+  color: var(--ink);
+  background: var(--surface);
 }
 .port-menu {
-  color: #fff;
+  color: var(--paper);
   display: grid;
   place-items: center;
   height: 48px;
@@ -140,8 +191,9 @@ nav .navitem > a:hover::after {
 .mast {
   position: relative;
   isolation: isolate;
-  background: #fff;
-  border-bottom: 1px solid var(--line);
+  background: var(--ink);
+  color: var(--paper);
+  overflow: clip;
 }
 .mast .wrap {
   position: relative;
@@ -149,15 +201,15 @@ nav .navitem > a:hover::after {
 }
 .mast h1 {
   line-height: 1.15;
-  margin-top: 4px;
-  font-size: clamp(2.1rem, 3.7vw, 4.4rem);
+  margin-top: 8px;
+  font-size: clamp(2.1rem, 4.3vw, 4.8rem);
   font-weight: 900;
   letter-spacing: -0.045em;
   text-wrap: balance;
 }
 .mast .call {
   font: 750 1.15rem/1.4 var(--display);
-  color: var(--accent-ink);
+  color: var(--panel-accent);
 }
 .mast .call i {
   display: none;
@@ -224,6 +276,72 @@ footer {
 .split a:not(.brand):hover svg {
   transform: translateX(4px);
 }
+dialog[data-drawer] {
+  width: min(92vw, 600px);
+  max-width: none;
+  height: 100dvh;
+  max-height: 100dvh;
+  margin: 0 0 0 auto;
+  background: var(--paper);
+}
+html:has(dialog[data-shared-modal][open]) {
+  overflow: hidden;
+  overflow-anchor: none;
+  overscroll-behavior: none;
+  scroll-behavior: auto;
+}
+dialog[data-shared-modal][open] {
+  animation: none;
+}
+dialog[data-shared-modal][open]::backdrop {
+  animation: none;
+}
+@media (prefers-reduced-motion: no-preference) {
+  dialog[data-shared-modal][open]::backdrop {
+    animation: shade-in var(--exit) ease-out;
+  }
+}
+dialog[data-drawer] .modal > .split:first-child {
+  background: var(--paper);
+  align-items: center;
+  padding-block: 16px;
+}
+dialog[data-drawer] .modal > .split h2 {
+  padding: 0;
+}
+dialog[data-drawer] .modal {
+  gap: 0;
+}
+.directory-preview {
+  position: relative;
+  overflow: clip;
+  background: var(--ink);
+  height: clamp(125px, 24dvh, 256px);
+  display: grid;
+  place-items: center;
+  margin-bottom: 22px;
+}
+.directory-preview::before {
+  content: '';
+  width: 54%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  position: absolute;
+  background: var(--fire);
+}
+.directory-preview img {
+  position: absolute;
+  width: 100%;
+  animation: seat var(--enter) var(--ease);
+}
+.directory-preview img[src*='eclipse'] {
+  width: 68%;
+}
+@media (max-width: 700px), (max-height: 580px) {
+  .directory-preview {
+    display: none;
+  }
+}
 .modal .port-directory {
   gap: 0 26px;
 }
@@ -241,7 +359,7 @@ footer {
   position: sticky;
   top: 0;
   z-index: 3;
-  background: white;
+  background: var(--surface);
   padding-block: clamp(18px, 3vw, 32px) 10px;
 }
 .modal :is(button, input, select, textarea, a) {
@@ -266,15 +384,15 @@ footer {
 }
 .btn.danger {
   color: #fff;
-  background: #ae200f;
+  background: #aa291b;
 }
 .btn.danger:hover:enabled {
   background: #851507;
 }
 .btn.btn:disabled,
 .btn.btn:disabled:hover {
-  color: #464b52;
-  background: #e3e6ea;
+  color: #c6c8cd;
+  background: var(--wash);
   box-shadow: none;
 }
 @media (max-height: 520px) {
@@ -287,14 +405,14 @@ footer {
 }
 .modal .icon {
   align-self: start;
-  background: var(--dark);
-  color: white;
+  background: var(--ink);
+  color: var(--paper);
   width: 46px;
   height: 46px;
 }
 .modal .icon:hover {
   background: var(--fire);
-  color: var(--dark);
+  color: var(--paper);
 }
 .modal .navitem,
 footer .navitem {
@@ -311,7 +429,7 @@ footer .navitem {
 
 /* Keep the access form in the same position while the login state is being checked. */
 main:has(.port-signin, .port-loading, .work-profile) {
-  background: white;
+  background: var(--surface);
 }
 [data-page='manage']:not(:has(.port-desk > .split)) .mast {
   display: none;
@@ -320,7 +438,7 @@ main:has(.port-signin, .port-loading, .work-profile) {
 .workspace-pane:has(.work-profile) {
   padding: 0;
   width: 100%;
-  background: white;
+  background: var(--surface);
 }
 .port-desk:has(> :is(.port-signin, .port-loading)),
 .workspace-pane:has(.work-profile) {
@@ -334,9 +452,9 @@ main:has(.port-signin, .port-loading, .work-profile) {
   content: '';
   min-height: 100%;
   background:
-    linear-gradient(145deg, transparent 70%, #090b11a0),
-    var(--machine) 82% 51% / max(135%, 560px) auto no-repeat,
-    url('/umbra.webp') center / cover #08090e;
+    var(--machine) 57% center/max(108%, 560px) auto no-repeat,
+    radial-gradient(ellipse closest-side, var(--ink) 97%, transparent 98%),
+    var(--fire);
 }
 .work-profile,
 .port-signin,
@@ -390,7 +508,7 @@ main .paper :is(.work-profile, .port-signin) h1 {
   font-weight: 700;
 }
 .invitation-kind {
-  background: #f3f4f6;
+  background: var(--wash);
   padding: 10px 14px;
 }
 .provider-invite .invitation-kind {
@@ -410,15 +528,15 @@ main .paper :is(.work-profile, .port-signin) h1 {
   text-underline-offset: 4px;
 }
 :where(main, dialog) :is(input, textarea, select):focus-visible {
-  outline: 2px solid var(--dark);
+  outline: 2px solid var(--ink);
   outline-offset: 1px;
-  border-color: var(--dark);
-  box-shadow: 0 0 0 5px var(--lit);
+  border-color: var(--ink);
+  box-shadow: 0 0 0 5px var(--panel-accent);
 }
-:where(header, footer, .hero) :focus-visible {
-  outline: 3px solid white;
+:where(footer, .flight, .photo-cover, .mast) :focus-visible {
+  outline: 3px solid var(--panel-accent);
   outline-offset: 3px;
-  box-shadow: 0 0 0 3px var(--dark);
+  box-shadow: 0 0 0 3px var(--ink);
 }
 :where(button, a, summary) > svg {
   pointer-events: none;
@@ -444,17 +562,17 @@ main .paper :is(.work-profile, .port-signin) h1 {
   font-weight: 700;
   padding: 10px 18px;
   min-height: 46px;
-  background: #e1e4e8;
+  background: var(--wash);
   border: 0;
-  color: var(--dark);
+  color: var(--ink);
 }
 .segments > :is(a, button):hover {
-  background: #d1d6dd;
-  color: var(--dark);
+  background: var(--line);
+  color: var(--ink);
 }
 .segments > :is([aria-current='page'], [aria-pressed='true']) {
-  background: var(--dark);
-  color: white;
+  background: var(--ink);
+  color: var(--paper);
   box-shadow: inset 0 -4px var(--fire);
 }
 .segments > :focus-visible {
@@ -469,7 +587,7 @@ main .paper :is(.work-profile, .port-signin) h1 {
   .tools {
     gap: 8px;
   }
-  nav {
+  header nav {
     gap: 1.25rem;
   }
   .brand {
@@ -576,74 +694,94 @@ main .paper :is(.work-profile, .port-signin) h1 {
   align-items: center;
   isolation: isolate;
 }
-.drawing::before,
+.mast .crumb:hover {
+  color: var(--panel-accent);
+}
+.mast .crumb::after {
+  background: var(--fire);
+  height: 3px;
+  width: 36px;
+}
+.mast[data-detail] .wrap {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  padding-block: 10px;
+}
+.mast[data-detail] h1 {
+  margin: 0;
+  font-size: 1.2rem;
+  letter-spacing: 0;
+}
+.drawing::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  width: 68%;
+  aspect-ratio: 1;
+  background: var(--fire);
+  border-radius: 50%;
+  transform: translateX(17%);
+}
 .drawing::after {
   content: '';
   position: absolute;
   z-index: -1;
-  inset: 0;
-  mask-image: linear-gradient(90deg, transparent, #000 24%, #000 80%, transparent);
-}
-.drawing::before {
-  background: radial-gradient(#b2b8c0 1px, transparent 1.2px) center/14px 14px;
-  opacity: 0.56;
-}
-.drawing::after {
-  background:
-    linear-gradient(-18deg, transparent 49.7%, #e34a36 49.76% 50.06%, transparent 50.14%),
-    linear-gradient(-18deg, transparent 57%, #c5cbd2 57.1% 57.27%, transparent 57.36%),
-    linear-gradient(-18deg, transparent 40%, #c5cbd2 40.2% 40.38%, transparent 40.44%);
+  width: 97%;
+  height: 59%;
+  border: 1px solid #611e165c;
+  border-radius: 50%;
+  transform: rotate(-16deg);
 }
 .drawing img {
-  width: 90%;
+  width: 86%;
   height: auto;
-  filter: drop-shadow(0 12px 10px #0c14232b);
-}
-[data-page='resources'] .drawing::after,
-[data-page='news'] .drawing::after {
-  transform: rotate(2deg);
-}
-[data-page='events'] .drawing::after {
-  transform: rotate(9deg);
-}
-[data-page='brand'] .drawing::after,
-[data-page='media'] .drawing::after {
-  transform: rotate(5deg);
+  filter: drop-shadow(0 12px 10px #0c142343);
 }
 .mast:has(.drawing) h1 {
   max-width: 46%;
 }
 @media (prefers-reduced-motion: no-preference) {
+  .drawing::before {
+    animation: plate 360ms var(--ease) backwards;
+  }
   .drawing img {
-    animation: seat 0.56s var(--ease) backwards;
+    animation: seat 460ms var(--ease) backwards;
+  }
+  @keyframes plate {
+    from {
+      clip-path: inset(0 100% 0 0);
+    }
+    to {
+      clip-path: inset(0);
+    }
   }
   @keyframes seat {
     from {
-      transform: translate(7%, -5%);
-      opacity: 0.25;
+      transform: translateX(6%);
+      clip-path: inset(0 0 0 70%);
+    }
+    to {
+      clip-path: inset(0);
     }
   }
 }
 @media (max-width: 740px) {
   .drawing {
-    width: 48%;
+    width: 45%;
+  }
+  .drawing::before {
+    width: 85%;
   }
   .drawing img {
     width: auto;
-    height: 120%;
+    height: 108%;
   }
   .mast:has(.drawing) h1 {
-    max-width: 57%;
+    max-width: 56%;
     font-size: clamp(1.55rem, 6.2vw, 2.1rem);
   }
-  .drawing::after {
-    display: none;
-  }
-  .drawing {
-    mask-image: linear-gradient(90deg, transparent, black 12%, black);
-  }
 }
-
 .drawing-emblem img,
 .drawing .custom-mark {
   height: 98%;
@@ -679,8 +817,8 @@ main .paper :is(.work-profile, .port-signin) h1 {
   flex: none;
   display: grid;
   place-items: center;
-  background: #c21c30;
-  color: white;
+  background: var(--fire);
+  color: var(--paper);
 }
 .tools .account:has(.gh-id) {
   padding: 5px 12px 5px 7px;
@@ -699,7 +837,7 @@ main .paper :is(.work-profile, .port-signin) h1 {
   white-space: nowrap;
 }
 .gh-id small {
-  font-size: 0.78rem;
+  font-size: 1rem;
   letter-spacing: 0.06em;
 }
 .gh-profile {
@@ -767,4 +905,23 @@ main .paper :is(.work-profile, .port-signin) h1 {
   .gh-id b {
     max-width: clamp(64px, 22vw, 125px);
   }
+}
+.selection {
+  position: relative;
+}
+.selection .selection-line {
+  position: absolute;
+  left: 0;
+  width: 0;
+  height: 4px;
+  pointer-events: none;
+  margin-top: -4px;
+  transform-origin: left;
+  background: var(--panel-accent);
+  transition:
+    left 235ms var(--shutter),
+    width 235ms var(--shutter);
+}
+.selection.selection button[aria-pressed='true'] {
+  box-shadow: none;
 }

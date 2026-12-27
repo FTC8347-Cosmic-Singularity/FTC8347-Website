@@ -2,7 +2,7 @@
 .port-accounts {
   font-size: max(1rem, 16px);
   line-height: 1.5;
-  color: var(--dark);
+  color: var(--ink);
 }
 .port-signin {
   display: grid;
@@ -61,7 +61,7 @@
   min-height: 52px;
   padding: 0.75rem 1.2rem;
   font-size: 1.1rem;
-  color: var(--dark);
+  color: var(--paper);
   background: var(--fire);
 }
 .account-primary svg {
@@ -71,18 +71,19 @@
   transform: translateX(4px);
 }
 :is(.port-signin, .port-accounts) .account-primary:disabled {
-  color: #464b52;
-  background: #e3e6ea;
+  color: #c6c8cd;
+  background: var(--wash);
 }
 :is(.port-signin, .port-accounts) .account-primary:enabled:hover {
-  background: var(--lit);
+  background: var(--accent-ink);
+  color: var(--paper);
 }
 .port-signin [role='alert'] {
-  color: #92230d;
+  color: var(--danger);
   font-weight: 700;
 }
 .port-signin input[aria-invalid='true'] {
-  border-color: #92230d;
+  border-color: var(--danger);
 }
 #invite-state {
   margin-block: 8px 0;
@@ -118,8 +119,8 @@
 }
 .account-work button {
   width: 100%;
-  color: white;
-  background: var(--dark);
+  color: var(--paper);
+  background: var(--ink);
   min-height: 52px;
 }
 .port-signin .account-work button:enabled:not(.account-primary):hover {
@@ -135,7 +136,7 @@
   line-height: 1.6;
 }
 .port-accounts {
-  background: white;
+  background: var(--surface);
   padding: clamp(16px, 3vw, 42px);
 }
 .port-accounts .row {

@@ -123,9 +123,11 @@ export function GithubAccount({ user }: { user?: Account }) {
             )}
             {user.roles.length > 0 && (
               <>
-                <a className="btn ink" href="/work/accounts">
-                  {user.roles.includes('admin') ? '账号管理' : '我的身份'} <ArrowUpRight />
-                </a>
+                {!(user.portal && user.roles.includes('admin')) && (
+                  <a className="btn ink" href="/work/accounts">
+                    {user.roles.includes('admin') ? '账号管理' : '我的身份'} <ArrowUpRight />
+                  </a>
+                )}
                 <a className="btn outline" href="/work/resources?team=1">
                   队内资料
                 </a>

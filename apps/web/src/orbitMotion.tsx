@@ -5,7 +5,7 @@ import { web } from './api';
 
 type Brush = CanvasRenderingContext2D;
 const turn = Math.PI * 2;
-const dust = Array.from({ length: 106 }, (_, i) => ({
+const dust = Array.from({ length: 58 }, (_, i) => ({
   radius: 160 + ((i * 137.52) % 345),
   phase: i * 2.4,
   height: Math.sin(i * 22.1) * ((i * 73) % 29),
@@ -126,7 +126,7 @@ function stream(ctx: Brush, { angle, energy }: Drive, fine: boolean) {
       x = p.radius * Math.cos(phase),
       y = -0.112 * p.radius * depth + p.height;
     if (depth > 0 && Math.hypot(x, y) < 154) continue;
-    ctx.globalAlpha = (0.43 + 0.16 * Math.cos(angle * 3 + p.phase) + energy * 0.41) * (depth > 0 ? 0.47 : 1);
+    ctx.globalAlpha = (0.27 + 0.11 * Math.cos(angle * 3 + p.phase) + energy * 0.38) * (depth > 0 ? 0.47 : 1);
     ctx.lineWidth = 0.7 + p.speed;
     ctx.beginPath();
     ctx.moveTo(x, y);
@@ -139,10 +139,13 @@ function stream(ctx: Brush, { angle, energy }: Drive, fine: boolean) {
 function animate(canvas: HTMLCanvasElement, trigger: HTMLButtonElement) {
   const view = canvas.closest<HTMLElement>('.drive');
   const rotor = canvas.parentElement;
+  const dial = view?.querySelector<SVGGElement>('.dial');
+  const beacon = view?.querySelector<SVGGElement>('.beacon');
   const ctx = canvas.getContext('2d');
   if (!ctx || !view || !rotor) return;
   let state: Drive = { angle: 0, energy: 0 },
     impulse = 0,
+    wave = 1,
     frame = 0,
     last = 0,
     painted = 0;
@@ -168,6 +171,7 @@ function animate(canvas: HTMLCanvasElement, trigger: HTMLButtonElement) {
     const dt = Math.max(0, now - last) / 1000;
     last = Math.max(last, now);
     state = advance(state, dt);
+    wave = Math.min(1, wave + dt / 0.85);
     const fraction = 1 - Math.exp(-6.5 * dt);
     x += (tx - x) * fraction;
     y += (ty - y) * fraction;
@@ -176,6 +180,31 @@ function animate(canvas: HTMLCanvasElement, trigger: HTMLButtonElement) {
     ctx!.clearRect(0, 0, 1000, 1000);
     tracks(ctx!, state, impulse);
     stream(ctx!, state, fine);
+    // One integration clock for the projected satellites, accelerations and pause.
+    const phase = Math.PI * 0.83 - state.angle * 0.52;
+    const u = 744 * Math.cos(phase);
+    const v = 195 * Math.sin(phase);
+    beacon?.setAttribute('transform', 'translate(' + u.toFixed(2) + ' ' + v.toFixed(2) + ')');
+    dial?.setAttribute('transform', 'rotate(' + (state.angle * 24).toFixed(2) + ')');
+    if (wave < 1) {
+      const brush = ctx!;
+      brush.save();
+      brush.translate(500, 500);
+      brush.rotate(tilt);
+      brush.scale(foreshortening, 1);
+      for (const delay of [0, 0.13]) {
+        const t = (wave - delay) / (1 - delay);
+        if (t < 0) continue;
+        const radius = 184 + 310 * (1 - (1 - t) ** 2);
+        brush.beginPath();
+        brush.arc(0, 0, radius, 0, turn);
+        brush.lineWidth = 1 + 6 * (1 - t);
+        brush.globalAlpha = 0.8 * (1 - t);
+        brush.strokeStyle = delay ? '#ff422e' : '#ffdfcf';
+        brush.stroke();
+      }
+      brush.restore();
+    }
     const offset = x.toFixed(2) + 'px ' + y.toFixed(2) + 'px';
     if (rotor!.style.translate !== offset) rotor!.style.translate = offset;
   }
@@ -239,6 +268,7 @@ function animate(canvas: HTMLCanvasElement, trigger: HTMLButtonElement) {
         y = e.clientY - b.top - b.height / 2;
       const contact = e.detail && Math.hypot(x, y) > 8 ? bearing(x, y) : Math.PI - tilt;
       impulse = contact - state.angle;
+      wave = 0;
       state = boost(state);
       paint();
     },
@@ -252,6 +282,8 @@ function animate(canvas: HTMLCanvasElement, trigger: HTMLButtonElement) {
     paused.disconnect();
     events.abort();
     rotor.style.translate = '';
+    dial?.removeAttribute('transform');
+    beacon?.removeAttribute('transform');
   };
 }
 
@@ -272,6 +304,24 @@ export function OrbitMotion() {
   return (
     <>
       <div className="drive">
+        <svg className="ephemeris" viewBox="-500 -500 1000 1000" fill="none" aria-hidden>
+          <g transform="rotate(-23)">
+            <ellipse rx="744" ry="195" />
+            <ellipse rx="797" ry="208" strokeDasharray="2 6" />
+            <ellipse rx="872" ry="257" />
+            <g transform={reduced ? 'translate(-644.3 97.5)' : undefined} className="beacon">
+              <circle r="8" fill="currentColor" />
+              <circle r="17" stroke="currentColor" />
+            </g>
+            <circle cx="372" cy="-168.875" r="6" fill="currentColor" />
+          </g>
+          <g className="dial">
+            <circle r="462" strokeDasharray="1 9" strokeWidth="9" />
+            <circle r="487" />
+            <circle r="487" stroke="currentColor" strokeWidth="3" strokeDasharray="60 12 5 943" />
+            <circle cx="-344.36" cy="-344.36" r="7" fill="currentColor" />
+          </g>
+        </svg>
         <div className="rotor" style={{ animationPlayState: paused ? 'paused' : 'running' }}>
           <img
             className="universe"
@@ -281,7 +331,7 @@ export function OrbitMotion() {
             height={2050}
             src={web('/eclipse-drive.webp')}
             srcSet={web('/eclipse-drive-small.webp') + ' 950w, ' + web('/eclipse-drive.webp') + ' 2050w'}
-            sizes="(max-width:740px) min(109vw, 552px), min(66vw, 1170px)"
+            sizes="(max-width:740px) min(98vw, 520px), min(60vw, 1080px)"
           />
           {!reduced && <canvas ref={canvas} className="particles" aria-hidden />}
         </div>
@@ -298,6 +348,7 @@ export function OrbitMotion() {
       {!reduced && (
         <button
           className="motion-control"
+          title={paused ? '继续播放' : '暂停轨道动画'}
           aria-label={paused ? '播放轨道动画' : '暂停轨道动画'}
           onClick={() => pause((p) => !p)}
         >

@@ -6,7 +6,7 @@
 .port-letter {
   white-space: pre-wrap;
   padding: 20px 0;
-  border-top: 2px solid black;
+  border-top: 2px solid var(--ink);
 }
 .port-letter summary {
   font-weight: 700;
@@ -32,7 +32,7 @@
   min-height: 22px;
   width: 22px;
   flex: none;
-  accent-color: black;
+  accent-color: var(--accent-ink);
 }
 .port-duo {
   display: grid;
@@ -53,8 +53,8 @@
   position: sticky;
   bottom: 12px;
   z-index: 2;
-  background: white;
-  color: var(--dark);
+  background: var(--surface);
+  color: var(--ink);
   padding: 8px 14px 8px 21px;
   border-left: 5px solid var(--fire);
   box-shadow: 0 6px 26px #090d1826;
@@ -69,15 +69,17 @@
   font-weight: 700;
 }
 .port-status[role='alert'] {
-  color: var(--accent-ink);
+  color: var(--danger);
+  border-color: currentColor;
 }
 .port-status .account-copy {
   padding-bottom: 10px;
-  color: var(--dark);
+  color: var(--ink);
 }
 .port-status .account-copy button {
   padding-inline: 14px;
   background: var(--fire);
+  color: var(--paper);
 }
 .port-desk {
   max-width: none;
@@ -104,55 +106,232 @@
 .port-desk > .split button {
   min-height: 44px;
 }
-.desk-tools,
-.desk-sections,
-.desk-shortcuts {
-  display: flex;
-  gap: 8px;
-  align-items: center;
-  flex-wrap: wrap;
+.desk-expand,
+.desk-shortcuts:empty {
+  display: none;
+}
+.desk-layout {
+  display: grid;
+  grid-template-columns: 196px minmax(0, 1fr);
+  gap: clamp(24px, 3vw, 52px);
+  align-items: start;
 }
 .desk-tools {
-  gap: 12px 24px;
-  justify-content: space-between;
+  position: sticky;
+  top: 16px;
+  display: grid;
+  gap: 22px;
 }
-.desk-sections {
-  gap: 0;
+.desk-sections,
+.desk-shortcuts {
+  display: grid;
+  gap: 4px;
 }
 .desk-tools .btn {
-  min-height: 46px;
-  padding: 10px 16px;
-  gap: 6px;
+  min-height: 48px;
+  padding: 10px 14px;
+  justify-content: flex-start;
+  gap: 10px;
+  border: 0;
+  background: transparent;
+  color: var(--ink);
 }
-.desk-sections button.outline {
-  border: 1px solid #91969d;
-  background: white;
+.desk-tools .btn:hover,
+.desk-quick button:hover {
+  background: var(--wash);
+  color: var(--ink);
 }
-.desk-sections button.ink {
-  box-shadow: inset 0 -4px var(--fire);
-  border: 1px solid var(--dark);
+.desk-tools button.ink {
+  background: var(--surface);
+  color: var(--accent-ink);
+  box-shadow: inset 4px 0 var(--fire);
+}
+.desk-tools b {
+  margin-left: auto;
+  background: var(--fire);
+  color: var(--paper);
+  padding: 1px 6px;
+  font-size: 0.86rem;
+}
+.desk-shortcuts {
+  border-top: 1px solid var(--line);
+  padding-top: 14px;
 }
 .desk-shortcuts a.btn {
-  font-weight: 600;
-  color: var(--dark);
-  border: 0;
-  border-bottom: 1px solid #8d939b;
-  background: transparent;
-  padding-inline: 8px;
-}
-.desk-shortcuts a.btn:hover,
-.desk-sections button.outline:hover {
-  background: #e0e4e9;
-  color: var(--dark);
+  justify-content: space-between;
+  font-weight: 500;
+  font-size: 0.94rem;
 }
 .desk-shortcuts a:hover svg {
   transform: translate(2px, -2px);
 }
-.port-desk > .stack {
+.desk-main > .stack {
   max-width: none;
+  gap: 16px;
+}
+.desk-quick {
+  display: flex;
+  flex-wrap: wrap;
+  box-shadow: inset 0 -1px var(--line);
+}
+.desk-main .desk-quick button {
+  min-height: 50px;
+  padding: 10px clamp(10px, 1.4vw, 24px);
+  font-weight: 700;
+  border: 0;
+}
+.desk-main .desk-quick button[aria-pressed='true'] {
+  background: var(--surface);
+  color: var(--accent-ink);
+  box-shadow: none;
+}
+.desk-quick.selection .selection-line {
+  background: var(--fire);
+}
+.desk-main .desk-filter {
+  align-items: end;
+  gap: 14px;
+  padding-block: 6px;
+}
+.desk-main .desk-filter :is(input, select, .btn) {
+  width: 100%;
+  min-height: 50px;
+}
+.desk-main .desk-filter label {
+  flex: 1 1 142px;
+}
+.desk-main .desk-filter label:nth-child(2) {
+  flex: 2 1 200px;
+}
+.desk-main .desk-filter label:last-child {
+  flex: 1 1 124px;
+}
+.desk-main .desk-filter label:nth-child(3) {
+  flex: 1 1 112px;
+}
+.desk-submit {
+  position: sticky;
+  bottom: 0;
+  padding-block: 10px;
+  background: var(--surface);
+  border-top: 1px solid var(--line);
+}
+.site-invite:not([hidden]) {
+  display: grid;
+  gap: 12px;
+  grid-template-columns: minmax(0, 1fr);
+}
+.site-invite p,
+.desk-main h2 {
+  margin: 0;
+}
+.desk-main .port-accounts {
+  max-width: none;
+  padding: clamp(14px, 2vw, 28px);
+  gap: 18px;
+}
+.port-accounts strong {
+  overflow-wrap: anywhere;
+}
+.desk-main .acct-top {
+  margin: 0 0 16px;
+  padding: 0;
+}
+@media (max-width: 960px) {
+  .desk-layout {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 18px;
+  }
+  .desk-expand {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    min-height: 44px;
+    padding-inline: 10px;
+    border-block: 1px solid var(--line);
+  }
+  .desk-expand[aria-expanded='false'] + .desk-shortcuts {
+    display: none;
+  }
+  .desk-tools {
+    position: static;
+    gap: 8px;
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .desk-sections,
+  .desk-shortcuts {
+    display: flex;
+    flex-wrap: wrap;
+  }
+  .desk-shortcuts {
+    border: 0;
+    padding: 0;
+  }
+  .desk-shortcuts a.btn {
+    min-height: 44px;
+    padding: 4px 8px;
+    gap: 4px;
+  }
+  .desk-sections .btn {
+    flex: auto;
+    justify-content: center;
+    padding: 8px;
+    gap: 6px;
+  }
+  .desk-tools button.ink {
+    box-shadow: inset 0 -4px var(--fire);
+  }
+}
+@media (max-width: 600px) {
+  .desk-sections .btn {
+    flex: 1 1 0;
+    font-size: 0.9rem;
+    padding-inline: 0;
+    gap: 3px;
+  }
+  .desk-sections svg {
+    display: none;
+  }
+  .desk-shortcuts {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .desk-shortcuts a.btn {
+    font-size: 0.875rem;
+  }
+  .desk-main .desk-quick button {
+    flex: auto;
+    font-size: 0.91rem;
+    min-height: 44px;
+    padding: 8px;
+  }
+  .desk-main .desk-filter > div {
+    flex: auto;
+  }
+  .desk-main .desk-filter label:nth-child(2) {
+    flex-basis: 100%;
+    order: -1;
+  }
+  .desk-main .acct-top h2 {
+    display: none;
+  }
+  .desk-main .acct-top .acct-line {
+    width: 100%;
+    gap: 6px;
+  }
+  .desk-main .acct-top button {
+    padding-inline: 8px;
+    font-size: 0.875rem;
+  }
+  .desk-main .acct-top .acct-primary {
+    margin-left: auto;
+  }
+  .desk-submit .btn {
+    width: 100%;
+  }
 }
 .port-desk .port-letter {
-  background: white;
+  background: var(--surface);
   border-top: 1px solid var(--line);
   padding: clamp(16px, 1.6vw, 24px);
   white-space: normal;
@@ -186,8 +365,8 @@
 }
 .desk-record .row button:not(.btn):hover,
 .desk-record .row a:hover {
-  background: #eceef1;
-  color: var(--dark);
+  background: var(--wash);
+  color: var(--ink);
 }
 .desk-record .row .section-line {
   order: 1;
@@ -200,25 +379,21 @@
   font-weight: bold;
   min-height: 44px;
 }
-.port-desk > .stack > .row:first-child {
-  display: grid;
-  align-items: end;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-}
+
 .port-desk .port-form {
   max-width: 960px;
   padding: clamp(16px, 3vw, 40px);
-  background: white;
+  background: var(--surface);
 }
 .port-form label > input,
 .port-form textarea,
 .port-form select {
-  background: #f7f8fa;
+  background: var(--wash);
 }
 .port-form label > input:focus,
 .port-form textarea:focus,
 .port-form select:focus {
-  background: white;
+  background: var(--surface);
 }
 .port-form .stack {
   max-width: none;
@@ -230,8 +405,8 @@
 .port-form input[type='file']::file-selector-button {
   margin-right: 12px;
   padding: 8px 14px;
-  background: #dde1e7;
-  color: var(--dark);
+  background: var(--wash);
+  color: var(--ink);
   border: 0;
   font: inherit;
   cursor: pointer;
@@ -246,27 +421,9 @@
   }
 }
 @media (max-width: 700px) {
-  .port-duo,
-  .port-desk > .stack > .row:first-child {
+  .port-duo {
     grid-template-columns: minmax(0, 1fr);
     gap: 14px;
-  }
-  .desk-sections {
-    width: 100%;
-  }
-  .desk-sections .btn {
-    flex: 1 1 0;
-    padding: 9px 4px;
-  }
-  .desk-shortcuts {
-    display: grid;
-    width: 100%;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-  .desk-shortcuts a.btn {
-    padding: 8px 0;
-    gap: 4px;
-    justify-content: space-between;
   }
   .port-desk .port-letter .row {
     gap: 6px;
@@ -319,7 +476,7 @@
 }
 .submission .port-form,
 .port-receipt {
-  background: white;
+  background: var(--surface);
   padding: clamp(16px, 3vw, 44px);
   gap: 22px;
 }
@@ -369,5 +526,58 @@
   .receipt-copy .btn,
   .submission button.btn {
     width: 100%;
+  }
+}
+.contact-topics {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr));
+  gap: clamp(24px, 4vw, 60px);
+  margin-top: 36px;
+}
+.contact-topics h3 {
+  border-bottom: 2px solid var(--ink);
+  padding-bottom: 16px;
+}
+.contact-topics a {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  min-height: 60px;
+  font-size: 1.1rem;
+  font-weight: 650;
+  border-bottom: 1px solid var(--line);
+}
+.contact-topics svg {
+  width: 21px;
+  color: var(--accent-ink);
+  transition: transform var(--enter) var(--ease);
+}
+.contact-topics a:hover svg {
+  transform: translate(3px, -3px);
+}
+.desk-filter label {
+  min-width: 0;
+}
+.desk-count {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 44px;
+  border-bottom: 2px solid var(--ink);
+  font-weight: 700;
+}
+.desk-count button {
+  min-height: 44px;
+  color: var(--accent-ink);
+}
+.desk-record:focus-within,
+.desk-record:hover {
+  box-shadow: inset 4px 0 var(--fire);
+}
+@media (max-width: 370px) {
+  .desk-kinds {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 }
