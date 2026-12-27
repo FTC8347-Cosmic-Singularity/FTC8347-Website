@@ -246,11 +246,88 @@ export const advancementStatuses: Record<string, string> = {
   listed: '已列入名单',
 };
 export const advancementPointLabels = ['总分', '评审', '淘汰赛', '联盟选择', '资格赛'];
+
+const advancementTime = new Intl.DateTimeFormat('zh-CN', {
+  timeZone: 'Asia/Shanghai',
+  hour: '2-digit',
+  minute: '2-digit',
+  second: '2-digit',
+  hour12: false,
+});
+
+export function NationalQualification({ feed, team, id }: { feed: Feed; team: number; id: string }) {
+  const forecast = feed.advancementForecast;
+  const row = forecast?.rows.find((entry) => entry.id === team);
+  if (!forecast || !row) return null;
+  const actual = feed.advancement?.entries.find((entry) => entry.id === team);
+  const actualLabel = actual
+    ? (advancementStatuses[actual.status] ?? actual.status) +
+      (actual.slot && actual.status === 'qualified' ? ` · 官方名额 ${actual.slot}` : '')
+    : row.status === 'already'
+      ? '已从前站晋级'
+      : row.status === 'ineligible'
+        ? '本站无晋级资格'
+        : feed.advancement?.entries.length
+          ? '未列入本站名单'
+          : '名单待公布';
+  const range = row.best === row.worst ? `第 ${row.best} 名` : `第 ${row.best}–${row.worst} 名`;
+  const edge =
+    row.rank == null || row.best == null || row.worst == null
+      ? null
+      : row.worst <= forecast.slots
+        ? '区间均在名额内'
+        : row.best > forecast.slots
+          ? '区间均在名额外'
+          : '区间横跨名额线';
+  const confirmed = row.qualification + row.selection + row.judging + row.playoff;
+  return (
+    <section className="race-team-section race-national" id={id} aria-labelledby={id + '-title'}>
+      <header>
+        <h3 id={id + '-title'}>国赛资格顺位</h3>
+        <span>本站 {forecast.slots} 个名额</span>
+      </header>
+      <dl className="race-national-readout">
+        <div>
+          <dt>{forecast.officialPoints ? '按已公布积分排序' : '预计顺位'}</dt>
+          <dd className="race-national-position">{row.rank == null ? '—' : `第 ${row.rank} 名`}</dd>
+          {edge && !forecast.officialPoints && <span>{edge}</span>}
+        </div>
+        <div>
+          <dt>官方晋级状态</dt>
+          <dd>{actualLabel}</dd>
+          {row.rank != null && !forecast.officialPoints && <span>赛果区间 {range}</span>}
+        </div>
+      </dl>
+      <div className="race-team-context">
+        <strong>
+          {forecast.officialPoints ? '晋级总分' : '至少已获'} {confirmed} 分
+        </strong>
+        {!forecast.officialPoints && row.rank != null && <span>预计 {row.points.toFixed(1)} 分</span>}
+      </div>
+      <p className="race-national-points">
+        <span>资格赛 {row.qualification}</span>
+        <span>联盟选择 {row.selection}</span>
+        <span>淘汰赛 {row.playoff}</span>
+        <span>评审 {row.judging}</span>
+      </p>
+      {!forecast.officialPoints && <p>区间按剩余淘汰赛和已公布奖项计算。后续奖项可能改变顺位。</p>}
+      {(forecast.eligibilityPending || row.status === 'unknown') && (
+        <p>部分队伍的晋级资格仍待 FIRST 确认。</p>
+      )}
+      <time dateTime={new Date(forecast.updated).toISOString()}>
+        更新于 {advancementTime.format(forecast.updated)}
+      </time>
+    </section>
+  );
+}
+
 export function EventResults({ feed, teams, pick }: { feed: Feed; teams: Map<number, Team>; pick: Pick }) {
   const points = [...(feed.eventExtras?.advancementPoints ?? [])];
   const sources = feed.eventExtras?.sources ?? [];
   const league = feed.eventExtras?.leagueRanks ?? [];
   const season = feed.season;
+  const forecast = feed.advancementForecast;
+  const predicted = forecast?.rows.filter((row) => row.rank != null) ?? [];
   const advancementLink =
     'https://ftc-events.firstinspires.org/' + season + '/' + feed.event?.code + '/advancement';
   return (
@@ -275,6 +352,42 @@ export function EventResults({ feed, teams, pick }: { feed: Feed; teams: Map<num
           <p>FIRST 尚未发布本站奖项。</p>
         )}
       </section>
+      {forecast && predicted.length > 0 && (
+        <section className="race-event-advancement" aria-labelledby="race-national-results">
+          <header>
+            <h3 id="race-national-results">
+              {forecast.officialPoints ? '国赛资格积分顺位' : '国赛资格预测'}
+            </h3>
+            <span>{forecast.slots} 个名额</span>
+          </header>
+          {!forecast.officialPoints && <p>按模拟平均积分排列，含已公布奖项。点击队号查看该队的赛果区间。</p>}
+          {forecast.eligibilityPending && <p>部分往站晋级名单仍待同步。</p>}
+          <div className="race-data-scroll" role="region" aria-label="国赛资格顺位表" tabIndex={0}>
+            <table className="race-data-table race-national-table">
+              <thead>
+                <tr>
+                  <th scope="col">顺位</th>
+                  <th scope="col">队伍</th>
+                  <th scope="col">{forecast.officialPoints ? '积分' : '预计积分'}</th>
+                </tr>
+              </thead>
+              <tbody>
+                {predicted.map((row) => (
+                  <tr key={row.id} data-house={row.id === 8347 || undefined}>
+                    <td>{row.rank}</td>
+                    <th scope="row">
+                      <button onClick={() => pick(row.id)}>
+                        #{row.id} {teams.get(row.id)?.name}
+                      </button>
+                    </th>
+                    <td>{forecast.officialPoints ? number(row.points) : row.points.toFixed(1)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </section>
+      )}
       <section className="race-event-advancement">
         <header>
           <h3>晋级与积分</h3>

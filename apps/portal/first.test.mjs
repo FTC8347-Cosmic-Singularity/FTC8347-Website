@@ -13,6 +13,7 @@ import { openScouting } from './scouting.mjs';
 import { openPractice } from './practice.mjs';
 import { officialRank, postedQualificationDetails, publishedScoring } from './first-qualification.mjs';
 import { allianceRatings } from './first-alliance-ratings.mjs';
+import { projectAdvancement, projectPlayoffs, qualificationPoints } from './first-advancement-forecast.mjs';
 
 const fixture = {
   tournamentLevel: 'QUALIFICATION',
@@ -77,6 +78,216 @@ test('only on-field 8347 matches and posted scores, including zero', () => {
 });
 test('unconfigured portal makes no requests', () => {
   assert.deepEqual(firstFeed()(), { disabled: true });
+});
+
+const bracketSeeds = [
+  [19612, 30066],
+  [36101, 19603],
+  [12527, 8347],
+  [38310, 34088],
+  [19965, 28660],
+  [31971, 27501],
+];
+const bracketRanks = [
+  19612,
+  30066,
+  36101,
+  12527,
+  38310,
+  19965,
+  19603,
+  34088,
+  31971,
+  27501,
+  8347,
+  28660,
+  ...Array.from({ length: 12 }, (_, index) => 40000 + index),
+];
+const settledPlayoff = (series, red, blue, winner, outcomes) => ({
+  key: `P-${series}-1`,
+  label: `Playoff Match ${series}`,
+  qual: false,
+  red: bracketSeeds[red - 1],
+  blue: bracketSeeds[blue - 1],
+  score: winner === red ? [200, 100] : [100, 200],
+  outcomes,
+});
+const forecastFixture = {
+  ranks: bracketRanks.map((id, index) => ({ id, rank: index + 1, wins: 1 })),
+  alliances: bracketSeeds.map((teams, index) => ({ seed: index + 1, teams })),
+  ratings: [],
+  awards: [],
+  pointRows: [],
+  slots: 6,
+  matches: [settledPlayoff(1, 4, 5, 5), settledPlayoff(2, 3, 6, 3)],
+  eligibility: new Map([
+    [19612, 'already'],
+    [30066, 'already'],
+    [36101, 'already'],
+    [19603, 'already'],
+    [28660, 'already'],
+    [27501, 'already'],
+    [34088, 'ineligible'],
+  ]),
+};
+
+test('national forecasts apply FIRST qualification points, skips, bracket updates and awards', () => {
+  assert.deepEqual(
+    [1, 2, 3, 4, 12, 13, 14, 25, 26, 27, 28].map((rank) => qualificationPoints(rank, 28)),
+    [16, 15, 14, 14, 10, 10, 10, 6, 5, 5, 4],
+  );
+  const predict = (updates = {}) => projectAdvancement({ ...forecastFixture, ...updates });
+  const find = (data, team = 8347) => data.rows.find(({ id }) => id === team);
+  const start = predict();
+  assert.equal(find(start, 19612).rank, null);
+  assert.equal(find(start, 34088).status, 'ineligible');
+  assert.equal(find(start).qualification, 10);
+  assert.equal(find(start).selection, 18);
+  assert.equal(find(start).playoff, 0);
+  assert.deepEqual([find(start).best, find(start).worst], [2, 5]);
+
+  const m4 = settledPlayoff(4, 2, 3, 2, [-1, 1]);
+  const matches = [...forecastFixture.matches, m4];
+  const live = predict({ matches });
+  assert.equal(find(live).playoff, 10, 'FIRST winner flags override raw scores');
+  assert.ok(find(live).points > find(start).points);
+  const afterAward = predict({
+    matches,
+    awards: [
+      { id: 40001, name: 'Inspire Award' },
+      { id: 40001, name: 'Inspire Award' },
+      { id: 40001, name: 'Winning Alliance - Captain' },
+    ],
+  });
+  assert.equal(find(afterAward, 40001).judging, 60);
+  assert.equal(find(afterAward, 40001).best, 1);
+  assert.ok(find(afterAward).best > find(live).best);
+  const official = predict({
+    matches,
+    pointRows: bracketRanks.map((team) => ({
+      team,
+      points: [team === 8347 ? 42 : 16, 0, 0, 0, team === 8347 ? 42 : 16],
+    })),
+  });
+  assert.equal(official.officialPoints, true);
+  assert.deepEqual(
+    [find(official).rank, find(official).best, find(official).worst, find(official).points],
+    [1, 1, 1, 42],
+  );
+});
+
+test('live advancement feeds apply a prior event cutoff and update the selected team after play', async (t) => {
+  t.mock.timers.enable({ apis: ['Date'], now: Date.parse('2026-12-27T08:39:00Z') });
+  const current = { ...events[0], code: 'CNQ', regionCode: 'CN' };
+  const prior = { ...current, code: 'CNOLD', dateStart: '2026-12-26', dateEnd: '2026-12-26' };
+  let stage = 0;
+  const request = async (url) => {
+    const { pathname, searchParams } = new URL(url);
+    const path = pathname.split('/').slice(2).join('/');
+    if (!path) return Response.json({ currentSeason: 2026 });
+    if (path.endsWith('/events'))
+      return Response.json({
+        events: !path.startsWith('2026/')
+          ? []
+          : searchParams.has('teamNumber')
+            ? [current]
+            : [prior, current],
+      });
+    if (path === '2026/advancement/CNQ')
+      return Response.json({ advancesTo: 'CNCMP', slots: 6, advancement: [] });
+    if (path === '2026/advancement/CNOLD')
+      return Response.json({
+        advancesTo: 'CNCMP',
+        slots: 2,
+        advancement: [
+          { team: 19612, slot: 1, status: 'FIRST' },
+          { team: 30066, slot: 2, status: 'FIRST', declined: true },
+        ],
+      });
+    if (path === '2026/rankings/CNQ')
+      return Response.json({
+        rankings: bracketRanks.map((teamNumber, index) => ({ teamNumber, rank: index + 1, wins: 1 })),
+      });
+    if (path === '2026/teams')
+      return Response.json({
+        teams: bracketRanks.map((teamNumber) => ({ teamNumber, homeRegion: 'CN' })),
+        pageCurrent: 1,
+        pageTotal: 1,
+      });
+    if (path === '2026/awards/CNQ')
+      return Response.json({ awards: stage ? [{ teamNumber: 8347, name: 'Design Award', series: 1 }] : [] });
+    if (path === '2026/alliances/CNQ')
+      return Response.json({
+        alliances: bracketSeeds.map(([captain, partner], index) => ({
+          number: index + 1,
+          captain: { teamNumber: captain },
+          round1: { teamNumber: partner },
+        })),
+      });
+    if (path.endsWith('/qual/hybrid'))
+      return Response.json({
+        schedule: bracketRanks.map((id, index) => ({
+          ...fixture,
+          matchNumber: index + 1,
+          postResultTime: '15:30',
+          teams: [{ teamNumber: id, station: 'Red1' }],
+        })),
+      });
+    if (path.endsWith('/playoff/hybrid'))
+      return Response.json({
+        schedule: forecastFixture.matches.map((match, index) => ({
+          tournamentLevel: 'PLAYOFF',
+          series: index + 1,
+          matchNumber: 1,
+          description: match.label,
+          postResultTime: '16:20',
+          scoreRedFinal: match.score[0],
+          scoreBlueFinal: match.score[1],
+          teams: [...match.red, ...match.blue].map((teamNumber, i) => ({
+            teamNumber,
+            station: i < 2 ? 'Red' : 'Blue',
+          })),
+        })),
+      });
+    throw Error('Unexpected FIRST path ' + path);
+  };
+  const read = firstFeed('user', 'token', { request });
+  const params = new URLSearchParams('season=2026&event=CNQ&full');
+  await read.refreshLive();
+  await read.refreshCatalog();
+  await read.syncAdvancement({ ...prior, season: 2026 });
+  await read.syncAdvancement({ ...current, season: 2026 });
+  const first = read('CNQ', params).advancementForecast;
+  assert.equal(first.rows.find((row) => row.id === 19612).status, 'already');
+  assert.equal(first.rows.find((row) => row.id === 30066).status, 'eligible');
+  assert.equal(first.rows.find((row) => row.id === 8347).judging, 0);
+  assert.equal(read('CNQ', params).advancementForecast.updated, first.updated);
+  stage++;
+  t.mock.timers.setTime(Date.now() + 10000);
+  await read.refreshLive();
+  const next = read('CNQ', params).advancementForecast;
+  assert.equal(next.rows.find((row) => row.id === 8347).judging, 12);
+  assert.equal(next.updated - first.updated, 10000);
+  assert.ok(
+    next.rows.find((row) => row.id === 8347).points > first.rows.find((row) => row.id === 8347).points,
+  );
+});
+
+test('8347 follows the official win and loss branches, including a bracket reset', () => {
+  const plan = (matches) => projectPlayoffs({ ...forecastFixture, matches, focusTeam: 8347 }).path.next;
+  const first = plan(forecastFixture.matches);
+  assert.equal(first.match, 4);
+  assert.deepEqual(first.opponents, [2]);
+  assert.equal(first.win.match, 7);
+  assert.equal(first.loss.match, 6);
+  assert.equal(first.loss.loss.place, 5);
+  assert.equal(first.win.win.match, 10);
+  assert.equal(first.win.win.win.place, 1);
+  assert.equal(first.win.win.loss.match, 11);
+  assert.equal(first.win.win.loss.loss.place, 2);
+  const post = plan([...forecastFixture.matches, settledPlayoff(4, 2, 3, 2)]);
+  assert.equal(post.match, 6);
+  assert.deepEqual(post.opponents, [4]);
 });
 
 test('world ranks stay separate from official ranks and survive an upstream failure and restart', async (t) => {

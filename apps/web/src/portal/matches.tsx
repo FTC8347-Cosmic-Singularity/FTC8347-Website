@@ -27,6 +27,7 @@ import {
   type Directory,
   type Feed,
   type Match,
+  type PlayoffPathNode,
   type Profile,
   type Rank,
   type Rating,
@@ -655,6 +656,43 @@ function Ratings({
   );
 }
 
+function PlayoffPathBranch({ node, next }: { node: PlayoffPathNode; next?: boolean }) {
+  if ('place' in node) {
+    return (
+      <strong className="race-path-place">
+        {['冠军', '亚军', '季军', '第 4 名'][node.place - 1] ?? `并列第 ${node.place} 名`}
+      </strong>
+    );
+  }
+  const opponents = [...node.opponents].sort((a, b) => a - b);
+  return (
+    <>
+      <div className="race-path-match">
+        <strong>
+          {next && '下一场 '}M{node.match}
+        </strong>
+        <span>
+          {opponents.length === 1 ? `对 ${opponents[0]} 号联盟` : `可能对 ${opponents.join('、')} 号联盟`}
+        </span>
+      </div>
+      <ul className="race-path-branches">
+        {node.win && (
+          <li data-result="win">
+            <span>赢</span>
+            <PlayoffPathBranch node={node.win} />
+          </li>
+        )}
+        {node.loss && (
+          <li data-result="loss">
+            <span>输</span>
+            <PlayoffPathBranch node={node.loss} />
+          </li>
+        )}
+      </ul>
+    </>
+  );
+}
+
 function PlayoffAlliances({
   feed,
   teams,
@@ -671,6 +709,8 @@ function PlayoffAlliances({
   highlights: ReadonlySet<number>;
 }) {
   const alliances = [...(feed.alliances ?? [])].sort((a, b) => a.seed - b.seed);
+  const path = feed.playoffPath;
+  const playoffMatches = (feed.all ?? []).filter((match) => !match.qual);
   const selections = feed.eventExtras?.selections ?? [];
   const selectionLabels: Record<string, string> = {
     CAPTAIN: '成为队长',
@@ -686,40 +726,76 @@ function PlayoffAlliances({
           查看淘汰赛对阵 <ArrowRight size={17} />
         </button>
       </div>
+      {path && (
+        <section className="race-playoff-path" aria-labelledby="race-playoff-path-title">
+          <header>
+            <h3 id="race-playoff-path-title">8347 淘汰赛路径</h3>
+            <span>
+              {path.seed} 号联盟 {'place' in path.next && '· 已完赛'}
+            </span>
+          </header>
+          <PlayoffPathBranch node={path.next} next />
+        </section>
+      )}
       {alliances.length === 0 ? (
         <p className="race-empty">{feed.unavailable ? '正在同步赛事。' : 'FIRST 尚未公布淘汰赛联盟。'}</p>
       ) : (
         <div className="race-alliance-grid">
-          {alliances.map((alliance) => (
-            <article
-              key={alliance.seed}
-              data-leading={alliance.seed === 1 || undefined}
-              data-home-team={alliance.teams.some((id) => highlights.has(id)) || undefined}
-              data-current-team={alliance.teams.includes(selected) || undefined}
-            >
-              <h3>
-                <strong>{alliance.seed}</strong> 号种子
-                {alliance.name && ' · ' + alliance.name}
-              </h3>
-              <ul>
-                {alliance.teams.map((id, index) => (
-                  <li key={id}>
-                    <button
-                      onClick={() => pick(id)}
-                      data-captain={index === 0 || undefined}
-                      data-home-team={highlights.has(id) || undefined}
-                      data-current-team={id === selected || undefined}
-                    >
-                      <span>{index === 0 ? '队长' : id === alliance.backup ? '替补' : '队员'}</span>
-                      <b>#{id}</b>
-                      <span>{teams.get(id)?.name}</span>
-                      <ArrowUpRight size={16} aria-hidden />
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            </article>
-          ))}
+          {alliances.map((alliance) => {
+            const games = playoffMatches.flatMap((match) => {
+              const side = match.red.some((id) => alliance.teams.includes(id))
+                ? 0
+                : match.blue.some((id) => alliance.teams.includes(id))
+                  ? 1
+                  : null;
+              if (side === null || (!match.score && !match.started)) return [];
+              const score = match.score && [match.score[side], match.score[1 - side]];
+              const outcome =
+                score &&
+                (match.outcomes?.includes(1) ? match.outcomes[side] : Math.sign(score[0] - score[1]));
+              return [{ label: match.label, score, outcome }];
+            });
+            const last = games.at(-1);
+            const wins = games.filter(({ outcome }) => outcome === 1).length;
+            const losses = games.filter(({ outcome }) => outcome === -1).length;
+            return (
+              <article
+                key={alliance.seed}
+                data-leading={alliance.seed === 1 || undefined}
+                data-home-team={alliance.teams.some((id) => highlights.has(id)) || undefined}
+                data-current-team={alliance.teams.includes(selected) || undefined}
+              >
+                <h3>
+                  <strong>{alliance.seed}</strong> 号种子
+                  {alliance.name && ' · ' + alliance.name}
+                </h3>
+                <ul>
+                  {alliance.teams.map((id, index) => (
+                    <li key={id}>
+                      <button
+                        onClick={() => pick(id)}
+                        data-captain={index === 0 || undefined}
+                        data-home-team={highlights.has(id) || undefined}
+                        data-current-team={id === selected || undefined}
+                      >
+                        <span>{index === 0 ? '队长' : id === alliance.backup ? '替补' : '队员'}</span>
+                        <b>#{id}</b>
+                        <span>{teams.get(id)?.name}</span>
+                        <ArrowUpRight size={16} aria-hidden />
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+                <p className="race-alliance-form">
+                  {last?.score
+                    ? `${wins} 胜 ${losses} 负 · 最近 ${last.score.join(':')}`
+                    : last
+                      ? `${wins} 胜 ${losses} 负 · 正在比赛`
+                      : '暂无淘汰赛赛果'}
+                </p>
+              </article>
+            );
+          })}
         </div>
       )}
       {selections.length > 0 && (
@@ -798,6 +874,7 @@ function Race({
     [feed.ranks, officialReady],
   );
   const houseRank = officialReady ? feed.ranking : undefined;
+  const houseAdvancement = feed.advancementForecast?.rows.find((row) => row.id === 8347);
   const ratings = useMemo(() => new Map(feed.ratings?.map((r) => [r.id, r])), [feed.ratings]);
   const scope = query.has('team') ? 'world' : 'site';
   const q = query.get(scope === 'world' ? 'team' : 'q') ?? '';
@@ -1071,7 +1148,10 @@ function Race({
               )}
               {!big && teamMap.has(8347) && (
                 <button className="race-mast-team" onClick={() => choose(8347)}>
-                  查看 8347 完整战绩 <ArrowRight size={16} aria-hidden />
+                  {houseAdvancement?.rank != null && !feed.advancement?.entries.length
+                    ? `8347 国赛资格预计第 ${houseAdvancement.rank} 名`
+                    : '查看 8347 完整战绩'}{' '}
+                  <ArrowRight size={16} aria-hidden />
                 </button>
               )}
             </div>

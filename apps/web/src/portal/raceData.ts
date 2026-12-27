@@ -125,6 +125,26 @@ export type WorldRanking = {
   endgame: WorldMetric;
   updated: number;
 };
+export type AdvancementProjection = {
+  slots: number;
+  updated: number;
+  officialPoints: boolean;
+  eligibilityPending: boolean;
+  rows: {
+    id: number;
+    status: 'eligible' | 'unknown' | 'already' | 'ineligible' | 'declined';
+    rank: number | null;
+    best: number | null;
+    worst: number | null;
+    points: number;
+    qualification: number;
+    selection: number;
+    judging: number;
+    playoff: number;
+  }[];
+};
+export type PlayoffPathNode =
+  { place: number } | { match: number; opponents: number[]; win?: PlayoffPathNode; loss?: PlayoffPathNode };
 export type Feed = {
   season: number;
   available: number[];
@@ -161,6 +181,8 @@ export type Feed = {
     sources: { code: string; slots: number; teams: number[] }[];
     leagueRanks: Rank[];
   };
+  advancementForecast?: AdvancementProjection;
+  playoffPath?: { seed: number; next: PlayoffPathNode };
   advancement?: {
     target?: string | null;
     slots?: number;

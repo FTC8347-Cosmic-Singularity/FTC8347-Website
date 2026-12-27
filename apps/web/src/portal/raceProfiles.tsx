@@ -24,6 +24,7 @@ import {
   advancementPointLabels,
   advancementStatuses,
   AllianceMetrics,
+  NationalQualification,
   OfficialScoring,
 } from './raceAnalytics';
 import { QualificationDetails, RankPoints } from './raceQualification';
@@ -385,6 +386,7 @@ export function Dossier({
   const highest = Math.max(1, ...played.flatMap((m) => m.scores));
   const alliance = feed.alliances?.find((a) => a.teams.includes(team.id));
   const advancement = feed.advancement?.entries.find((entry) => entry.id === team.id);
+  const hasAdvancementForecast = feed.advancementForecast?.rows.some((row) => row.id === team.id);
   const advancementPoints = feed.eventExtras?.advancementPoints.find(
     (entry) => entry.team === team.id,
   )?.points;
@@ -399,6 +401,7 @@ export function Dossier({
       : archiveWorldRank;
   const onSite = !!(rank || rating || matches.length || feed.teams?.some((t) => t.id === team.id));
   const sections = [
+    ...(hasAdvancementForecast ? [['national', '国赛资格']] : []),
     ['world', '世界排名'],
     ...(onSite
       ? [
@@ -437,6 +440,7 @@ export function Dossier({
         ))}
       </nav>
       {onSite && <RankPair rank={rank} rating={rating} beforeResults={!hasQualificationResults(feed)} />}
+      <NationalQualification feed={feed} team={team.id} id={sectionId + '-national'} />
       {alliance && (
         <div className="race-team-context">
           <b>淘汰赛联盟 · {alliance.seed} 号种子</b>
@@ -458,7 +462,7 @@ export function Dossier({
           <b>本站奖项</b> {awards.map((award) => award.name).join(' · ')}
         </p>
       )}
-      {advancement && (
+      {advancement && !hasAdvancementForecast && (
         <p className="race-team-context">
           <b>本站晋级</b> {advancementStatuses[advancement.status] ?? advancement.status}
           {feed.advancement?.target && ' · ' + feed.advancement.target}

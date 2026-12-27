@@ -3,7 +3,8 @@ import { setTimeout as sleep } from 'node:timers/promises';
 import { eventProfiles, projectField } from './first-rating.mjs';
 import { forecastMatch } from './first-match-model.mts';
 import { practiceStandings } from './first-practice-standings.mjs';
-import { hasOfficialStanding, parseAdvancement, teamProgress } from './first-progress.mjs';
+import { hasOfficialStanding, parseAdvancement, stageOf, teamProgress } from './first-progress.mjs';
+import { projectAdvancement, projectPlayoffs } from './first-advancement-forecast.mjs';
 import { practiceLineup } from './practice.mjs';
 import { officialRank, postedQualificationDetails, publishedScoring } from './first-qualification.mjs';
 import { allianceRatings } from './first-alliance-ratings.mjs';
@@ -17,6 +18,7 @@ const matchDayStale = 3 * matchDayInterval;
 const calendarTTL = 20 * minute;
 const archiveTTL = 12 * hour;
 const contest = new Set(['0', '1', '2', '3', '4', '5', '6', '7', '17', '18']);
+const entryEvents = new Set(['2', '3', '7']);
 const validCode = (value) => typeof value === 'string' && /^[a-z0-9_-]{1,48}$/i.test(value);
 const zones = new Map();
 
@@ -130,10 +132,7 @@ export function teamMatches(schedule, number = team) {
             ? [m.scoreRedAuto, m.scoreBlueAuto]
             : null,
         score: posted ? [m.scoreRedFinal, m.scoreBlueFinal] : null,
-        ...(qual &&
-          posted &&
-          typeof m.redWins === 'boolean' &&
-          typeof m.blueWins === 'boolean' && { outcomes }),
+        ...(posted && typeof m.redWins === 'boolean' && typeof m.blueWins === 'boolean' && { outcomes }),
         ...(exceptions && Object.keys(exceptions).length > 0 && { exceptions }),
         ...(absent?.some((ids) => ids.length > 0) && { absent }),
         started: !!m.actualStartTime,
@@ -194,11 +193,13 @@ export function firstFeed(
   const snapshots = new Map();
   const eventLookup = new Map();
   const projections = new Map();
+  const playoffProjections = new Map();
   const listeners = new Set();
   const errors = new Map();
   const pending = new Map();
   const starts = new Map();
   let revision = 0;
+  let advancementRevision = 0;
   let running = false;
   let heldUntil = 0;
   const worldRequests = new Map();
@@ -430,14 +431,17 @@ export function firstFeed(
       const old = fromRow(readPacket.get(event.season, event.code));
       const refreshRoster =
         tracked && (!old?.data.rosterTime || Date.now() - old.data.rosterTime >= 5 * minute);
+      const extrasInterval =
+        tracked && phase(event) === 'today' && old?.data.matches.some((match) => !match.qual)
+          ? matchDayInterval
+          : 5 * minute;
       const fields = await Promise.all([
         get(path + 'schedule/' + event.code + '/qual/hybrid', 'schedule'),
         get(path + 'schedule/' + event.code + '/playoff/hybrid', 'schedule'),
         get(path + 'rankings/' + event.code, 'rankings'),
         refreshRoster ? roster(event.season, event.code) : null,
-        // On event day scores are refreshed every 30s. Awards and selection update every five minutes.
-        !old || Date.now() - (old.data.extrasTime ?? 0) >= 5 * minute
-          ? Promise.all([
+        !old || Date.now() - (old.data.extrasTime ?? 0) >= extrasInterval
+          ? Promise.allSettled([
               get(path + 'awards/' + event.code, 'awards'),
               tracked ? get(path + 'alliances/' + event.code, 'alliances') : [],
             ])
@@ -446,22 +450,24 @@ export function firstFeed(
       const [qual, playoff, standings, people, extras] = fields;
       const matches = teamMatches([...qual, ...playoff], 0);
       const ranks = standings.map(officialRank);
-      const awards = extras
-        ? extras[0]
-            .filter((a) => a.teamNumber && !a.person)
-            .map((a) => ({ id: a.teamNumber, name: a.name, code: event.code, place: a.series }))
-        : old.data.awards;
-      const alliances = extras
-        ? extras[1].map((a) => ({
-            seed: a.number,
-            name: a.name ?? null,
-            backup: a.backup?.teamNumber ?? null,
-            replaced: a.backupReplaced ?? null,
-            teams: [a.captain, a.round1, a.round2, a.round3, a.backup]
-              .filter(Boolean)
-              .map((t) => t.teamNumber),
-          }))
-        : old.data.alliances;
+      const awards =
+        extras?.[0].status === 'fulfilled' && (extras[0].value.length || !old?.data.awards?.length)
+          ? extras[0].value
+              .filter((a) => a.teamNumber && !a.person)
+              .map((a) => ({ id: a.teamNumber, name: a.name, code: event.code, place: a.series }))
+          : (old?.data.awards ?? []);
+      const alliances =
+        extras?.[1].status === 'fulfilled' && (extras[1].value.length || !old?.data.alliances?.length)
+          ? extras[1].value.map((a) => ({
+              seed: a.number,
+              name: a.name ?? null,
+              backup: a.backup?.teamNumber ?? null,
+              replaced: a.backupReplaced ?? null,
+              teams: [a.captain, a.round1, a.round2, a.round3, a.backup]
+                .filter(Boolean)
+                .map((t) => t.teamNumber),
+            }))
+          : (old?.data.alliances ?? []);
       const teams = people?.rows ?? old?.data.teams ?? [];
       const body = {
         matches,
@@ -532,6 +538,8 @@ export function firstFeed(
   }
 
   function notify({ season, code }) {
+    const event = findEvent(season, code);
+    if (event) updatePlayoffProjections(event);
     for (const listener of listeners) listener({ season, code });
   }
 
@@ -588,9 +596,16 @@ export function firstFeed(
     const events = seasons().flatMap(ownEvents);
     const due = events.filter((event) => {
       const key = eventExtrasKey(event);
-      if (phase(event) === 'upcoming' || Date.now() - (starts.get(key) ?? 0) < 5 * minute) return false;
-      const interval = phase(event) === 'today' ? 5 * minute : 6 * hour;
-      return Date.now() - (snapshot(key)?.updated ?? 0) >= interval;
+      const state = phase(event);
+      if (state === 'upcoming') return false;
+      const live =
+        state === 'today' &&
+        event.season === 2026 &&
+        entryEvents.has(String(event.type)) &&
+        !snapshot(advancementKey(event))?.data.published &&
+        fromRow(readPacket.get(event.season, event.code))?.data.matches.some((match) => !match.qual);
+      const interval = live ? matchDayInterval : state === 'today' ? 5 * minute : 6 * hour;
+      return Date.now() - (starts.get(key) ?? snapshot(key)?.updated ?? 0) >= interval;
     });
     const active = due.filter((event) => phase(event) === 'today');
     const inactive = due.find((event) => phase(event) !== 'today');
@@ -600,12 +615,16 @@ export function firstFeed(
         return job(key, async () => {
           starts.set(key, Date.now());
           const prefix = event.season + '/';
-          const old = snapshot(key)?.data;
+          const previous = snapshot(key);
+          const old = previous?.data;
+          const lastDetails = old?.detailsUpdated ?? previous?.updated ?? 0;
+          const refreshDetails =
+            Date.now() - lastDetails >= (phase(event) === 'today' ? 5 * minute : 6 * hour);
           const [selections, advancementPoints, sources, leagueRanks] = await Promise.allSettled([
-            get(prefix + 'alliances/' + event.code + '/selection', 'selections'),
+            refreshDetails ? get(prefix + 'alliances/' + event.code + '/selection', 'selections') : null,
             get(prefix + 'advancement/' + event.code + '/points'),
-            get(prefix + 'advancement/' + event.code + '/source'),
-            event.league && event.region
+            refreshDetails ? get(prefix + 'advancement/' + event.code + '/source') : null,
+            refreshDetails && event.league && event.region
               ? get(
                   prefix +
                     'leagues/rankings/' +
@@ -614,16 +633,18 @@ export function firstFeed(
                     encodeURIComponent(event.league),
                   'rankings',
                 )
-              : [],
+              : null,
           ]);
+          const points = Array.isArray(advancementPoints.value)
+            ? advancementPoints.value.filter(
+                (row) => Number.isSafeInteger(row.team) && Array.isArray(row.points),
+              )
+            : [];
           const data = {
-            selections: selections.status === 'fulfilled' ? selections.value : (old?.selections ?? []),
+            detailsUpdated: refreshDetails ? Date.now() : lastDetails,
+            selections: Array.isArray(selections.value) ? selections.value : (old?.selections ?? []),
             advancementPoints:
-              advancementPoints.status === 'fulfilled' && Array.isArray(advancementPoints.value)
-                ? advancementPoints.value.filter(
-                    (row) => Number.isSafeInteger(row.team) && Array.isArray(row.points),
-                  )
-                : (old?.advancementPoints ?? []),
+              points.length >= (old?.advancementPoints?.length ?? 0) ? points : old.advancementPoints,
             sources:
               sources.status === 'fulfilled' && Array.isArray(sources.value)
                 ? sources.value.flatMap((row) =>
@@ -639,10 +660,9 @@ export function firstFeed(
                       : [],
                   )
                 : (old?.sources ?? []),
-            leagueRanks:
-              leagueRanks.status === 'fulfilled'
-                ? leagueRanks.value.map(officialRank)
-                : (old?.leagueRanks ?? []),
+            leagueRanks: Array.isArray(leagueRanks.value)
+              ? leagueRanks.value.map(officialRank)
+              : (old?.leagueRanks ?? []),
           };
           publish(key, data);
           if (JSON.stringify(data) !== JSON.stringify(old)) notify(event);
@@ -815,14 +835,150 @@ export function firstFeed(
     return queue.length;
   }
   const advancementKey = (e) => 'advancement/' + keyFor(e);
+  function updatePlayoffProjections(event, packet = fromRow(readPacket.get(event.season, event.code))) {
+    const key = keyFor(event);
+    const official = snapshot(advancementKey(event))?.data;
+    const { data: body } = packet ?? {};
+    if (event.season !== 2026 || !body?.alliances?.length) return;
+    const ratings = projections.get(key)?.ratings;
+    const qualification = snapshot(qualificationKey(event))?.data.matches;
+    const pointRows = snapshot(eventExtrasKey(event))?.data.advancementPoints;
+    const catalog = snapshot('calendar/' + event.season)?.data;
+    const cached = playoffProjections.get(key);
+    const sameInputs =
+      cached?.ratings === ratings &&
+      cached?.qualification === qualification &&
+      cached?.catalog === catalog &&
+      cached?.advancementRevision === advancementRevision;
+    if (sameInputs && cached.packetUpdated === packet.updated && cached.pointRows === pointRows)
+      return cached.result;
+    const signature = JSON.stringify([
+      body.ranks,
+      body.matches,
+      body.teams,
+      body.alliances,
+      body.awards,
+      pointRows,
+    ]);
+    if (sameInputs && cached.signature === signature) {
+      cached.packetUpdated = packet.updated;
+      cached.pointRows = pointRows;
+      return cached.result;
+    }
+    const playoffs = projectPlayoffs({
+      alliances: body.alliances,
+      matches: body.matches,
+      ratings: ratings ?? [],
+      focusTeam: team,
+    });
+    const nationals =
+      entryEvents.has(String(event.type)) &&
+      official?.slots > 0 &&
+      (official.target === 'CNCMP' || stageOf(findEvent(event.season, official.target)) === 'national');
+    const forecast = nationals
+      ? forecastEligibility(event, body, official, ratings, qualification, pointRows, catalog, playoffs)
+      : undefined;
+    const result = { playoffPath: playoffs.path, advancementForecast: forecast };
+    playoffProjections.set(key, {
+      signature,
+      packetUpdated: packet.updated,
+      pointRows,
+      ratings,
+      qualification,
+      catalog,
+      advancementRevision,
+      result,
+    });
+    return result;
+  }
+
+  function forecastEligibility(event, body, official, ratings, qualification, pointRows, catalog, playoffs) {
+    const previouslyAdvanced = new Set();
+    const earlier = (catalog ?? []).filter(
+      (entry) =>
+        entry.code !== event.code &&
+        entry.region === event.region &&
+        entryEvents.has(String(entry.type)) &&
+        entry.end <= event.start,
+    );
+    let eligibilityPending = !catalog;
+    for (const source of earlier) {
+      const prior = snapshot(advancementKey(source))?.data;
+      if (!prior || (prior.target === official.target && prior.slots > 0 && !prior.published))
+        eligibilityPending = true;
+      if (prior?.target !== official.target) continue;
+      for (const { id, status } of prior.entries)
+        if (status === 'qualified' || status === 'already') previouslyAdvanced.add(id);
+    }
+    const officialStatus = new Map(official.entries.map(({ id, status }) => [id, status]));
+    const eligibility = new Map(
+      body.teams.map(({ id, region }) => [
+        id,
+        region ? (region === event.region ? 'eligible' : 'ineligible') : 'unknown',
+      ]),
+    );
+    for (const { id } of body.ranks) {
+      const status = officialStatus.get(id);
+      if (status === 'qualified') eligibility.set(id, 'eligible');
+      else if (status === 'already' || previouslyAdvanced.has(id)) eligibility.set(id, 'already');
+      else if (status === 'ineligible' || status === 'declined') eligibility.set(id, status);
+      else if (!eligibility.has(id)) eligibility.set(id, 'unknown');
+    }
+    const data = projectAdvancement({
+      ranks: body.ranks,
+      alliances: body.alliances,
+      matches: body.matches.map((match) => {
+        const scoring = match.qual && publishedScoring(qualification, match);
+        return scoring ? { ...match, scoring } : match;
+      }),
+      ratings: ratings ?? [],
+      awards: body.awards,
+      pointRows: pointRows ?? [],
+      eligibility,
+      slots: official.slots,
+      playoffs,
+    });
+    return data
+      ? {
+          ...data,
+          eligibilityPending: eligibilityPending || [...eligibility.values()].includes('unknown'),
+          updated: Date.now(),
+        }
+      : undefined;
+  }
+
   async function syncAdvancement(event) {
     const key = advancementKey(event);
     await job(key, async () => {
+      starts.set(key, Date.now());
       const data = parseAdvancement(await get(event.season + '/advancement/' + event.code));
       const old = snapshot(key)?.data;
       if (!data.published && old?.published) throw Error('FIRST advancement list is incomplete');
       publish(key, data);
+      if (JSON.stringify(old) !== JSON.stringify(data)) {
+        advancementRevision++;
+        notify(event);
+        for (const own of ownEvents(event.season)) {
+          if (own.code !== event.code && own.region === event.region) notify(own);
+        }
+      }
     });
+  }
+  async function refreshLiveAdvancements() {
+    await Promise.all(
+      seasons()
+        .flatMap(ownEvents)
+        .filter((event) => {
+          const key = advancementKey(event);
+          return (
+            entryEvents.has(String(event.type)) &&
+            phase(event) === 'today' &&
+            Date.now() - (starts.get(key) ?? snapshot(key)?.updated ?? 0) >= matchDayInterval &&
+            fromRow(readPacket.get(event.season, event.code))?.data.matches.some((match) => !match.qual)
+          );
+        })
+        .map(syncAdvancement),
+    );
   }
   async function indexAdvancements() {
     const own = seasons().flatMap(ownEvents);
@@ -877,7 +1033,8 @@ export function firstFeed(
     repeat(refreshPractice, 1000);
     repeat(refreshQualificationDetails, 1000);
     repeat(() => refreshQualificationDetails(true), 1000);
-    repeat(refreshEventExtras, 5000);
+    repeat(refreshEventExtras, 1000);
+    repeat(refreshLiveAdvancements, 1000);
     repeat(async () => {
       for (const season of seasons()) await directorySync(season);
     }, 30000);
@@ -1011,6 +1168,7 @@ export function firstFeed(
       worldRankings: [...roster.keys()].flatMap((id) => worldRanking(season, id) ?? []),
       eventExtras: snapshot(eventExtrasKey(event))?.data,
       advancement: snapshot(advancementKey(event))?.data,
+      ...updatePlayoffProjections(event, packet),
       alliances: body.alliances,
       awards: body.awards,
       rosterStale: !body.rosterTime,
