@@ -285,6 +285,7 @@ test('live advancement feeds apply a prior event cutoff and update the selected 
   assert.equal(first.rows.find((row) => row.id === 30066).status, 'eligible');
   assert.equal(first.rows.find((row) => row.id === 8347).judging, 0);
   assert.equal(read('CNQ', params).nationalAdvancement.sources.additionalSlots, null);
+  assert.equal(read('CNQ', params).nationalAdvancement.announcement.count, 20);
   assert.equal(read('CNQ', params).advancementForecast.updated, first.updated);
   stage++;
   t.mock.timers.setTime(Date.now() + 10000);

@@ -186,6 +186,7 @@ export type Feed = {
   advancementForecast?: AdvancementProjection;
   nationalAdvancement?: {
     target: string;
+    announcement?: { source: string; count: number };
     sources: {
       directSlots: number;
       directTeams: number;

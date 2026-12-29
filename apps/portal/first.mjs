@@ -26,6 +26,7 @@ const archiveTTL = 12 * hour;
 const contest = new Set(['0', '1', '2', '3', '4', '5', '6', '7', '17', '18']);
 const entryEvents = new Set(['2', '3', '7']);
 const validCode = (value) => typeof value === 'string' && /^[a-z0-9_-]{1,48}$/i.test(value);
+const nationalAnnouncements = new Map([['2026/CNCMP', { source: '广州二现场', count: 20 }]]);
 const zones = new Map();
 
 function today(zone = 'Asia/Shanghai') {
@@ -1224,7 +1225,13 @@ export function firstFeed(
       worldRankings: [...roster.keys()].flatMap((id) => worldRanking(season, id) ?? []),
       eventExtras: snapshot(eventExtrasKey(event))?.data,
       advancement: snapshot(advancementKey(event))?.data,
-      nationalAdvancement: target ? { target, sources: national?.data ?? null } : undefined,
+      nationalAdvancement: target
+        ? {
+            target,
+            announcement: nationalAnnouncements.get(season + '/' + target),
+            sources: national?.data ?? null,
+          }
+        : undefined,
       ...updatePlayoffProjections(event, packet),
       alliances: body.alliances,
       awards: body.awards,

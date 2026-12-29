@@ -270,6 +270,7 @@ export function NationalQualification({ feed, team, id }: { feed: Feed; team: nu
   const forecast = feed.advancementForecast;
   const row = forecast?.rows.find((entry) => entry.id === team);
   const sources = feed.nationalAdvancement?.sources;
+  const announcement = feed.nationalAdvancement?.announcement;
   const additional = sources?.additional.find((entry) => entry.id === team);
   if ((!forecast || !row) && !additional) return null;
   const actual = feed.advancement?.entries.find((entry) => entry.id === team);
@@ -332,16 +333,18 @@ export function NationalQualification({ feed, team, id }: { feed: Feed; team: nu
           {!!row.pointsToCut && <span>最有利赛果下，再得 {row.pointsToCut} 分可稳过当前直通线</span>}
         </div>
       )}
-      {additional?.status !== 'qualified' && (
+      {actual?.status !== 'qualified' && additional?.status !== 'qualified' && (
         <p>
           国赛增补 ·{' '}
           {additional
             ? advancementStatuses[additional.status]
-            : !sources
-              ? '来源同步中'
-              : sources.additionalSlots === null && !sources.additional.length
-                ? 'FIRST 尚未公布'
-                : '当前名单未列入该队'}
+            : announcement
+              ? `${announcement.source}公布 ${announcement.count} 支，该队资格待核对`
+              : !sources
+                ? '来源同步中'
+                : sources.additionalSlots === null && !sources.additional.length
+                  ? 'FIRST 接口暂无增补记录'
+                  : '当前名单未列入该队'}
         </p>
       )}
       <div className="race-team-context">
@@ -451,6 +454,13 @@ export function EventResults({ feed, teams, pick }: { feed: Feed; teams: Map<num
               FIRST 国赛晋级来源 ↗
             </a>
           </header>
+          {national.announcement && (
+            <p>
+              <strong>
+                {national.announcement.source}已公布 {national.announcement.count} 支增补队伍
+              </strong>
+            </p>
+          )}
           {nationalSources ? (
             <>
               <p>
@@ -459,7 +469,9 @@ export function EventResults({ feed, teams, pick }: { feed: Feed; teams: Map<num
               </p>
               <p>
                 {nationalSources.additionalSlots === null && !nationalSources.additional.length
-                  ? 'FIRST 尚未公布国赛增补名额和名单。'
+                  ? national.announcement
+                    ? '队号待补录，FIRST 接口暂未同步该批名单。'
+                    : 'FIRST 接口暂无国赛增补记录。'
                   : `${nationalSources.additionalSlots === null ? '增补名额数待公布' : `增补名额 ${nationalSources.additionalSlots} 个`} · 已获增补资格 ${nationalSources.additional.filter(({ status }) => status === 'qualified').length} 支`}
               </p>
               {nationalSources.additional.length > 0 && (
