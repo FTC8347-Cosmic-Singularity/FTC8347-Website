@@ -450,6 +450,21 @@ function Ratings({
         order =
           (ranks.get(b.id)?.averageRP ?? -Infinity) - (ranks.get(a.id)?.averageRP ?? -Infinity) || official;
         break;
+      case 'total-rp':
+        order = (ranks.get(b.id)?.totalRP ?? -Infinity) - (ranks.get(a.id)?.totalRP ?? -Infinity) || official;
+        break;
+      case 'projected-rp':
+        order =
+          (ratings.get(b.id)?.rankingPoints?.average ?? -Infinity) -
+            (ratings.get(a.id)?.rankingPoints?.average ?? -Infinity) ||
+          (ratings.get(a.id)?.rank ?? Infinity) - (ratings.get(b.id)?.rank ?? Infinity);
+        break;
+      case 'projected-total-rp':
+        order =
+          (ratings.get(b.id)?.rankingPoints?.total ?? -Infinity) -
+            (ratings.get(a.id)?.rankingPoints?.total ?? -Infinity) ||
+          (ratings.get(a.id)?.rank ?? Infinity) - (ratings.get(b.id)?.rank ?? Infinity);
+        break;
       case 'opr':
         order = (metrics.get(b.id)?.opr ?? -Infinity) - (metrics.get(a.id)?.opr ?? -Infinity);
         break;
@@ -490,7 +505,10 @@ function Ratings({
         />
         <select aria-label="排名排序" value={sort} onChange={(e) => order(e.target.value)}>
           <option value="official">官方资格赛名次</option>
-          <option value="rp">场均 RP</option>
+          <option value="rp">实际场均 RP</option>
+          <option value="total-rp">实际累计 RP</option>
+          <option value="projected-rp">预计完赛场均 RP</option>
+          <option value="projected-total-rp">预计完赛累计 RP</option>
           <option value="opr">OPR</option>
           <option value="world">赛季世界排名</option>
           <option value="model">{predictionLabel}</option>
@@ -508,8 +526,15 @@ function Ratings({
           <span role="columnheader" aria-sort={sort === 'world' ? 'ascending' : undefined}>
             世界排名 <small>FTCScout</small>
           </span>
-          <span role="columnheader" aria-sort={sort === 'rp' ? 'descending' : undefined}>
-            场均 RP
+          <span
+            role="columnheader"
+            aria-sort={
+              ['rp', 'total-rp', 'projected-rp', 'projected-total-rp'].includes(sort)
+                ? 'descending'
+                : undefined
+            }
+          >
+            场均 RP <small>实际 / 预计完赛</small>
           </span>
           <span role="columnheader">胜–负–平</span>
           <span role="columnheader" aria-sort={sort === 'opr' ? 'descending' : undefined}>
@@ -580,6 +605,12 @@ function Ratings({
                 <span role="cell" className="race-rp-cell">
                   <span className="race-mobile-label">场均 RP</span>
                   <RankPoints rank={rank} />
+                  {r?.rankingPoints?.estimated && (
+                    <small>
+                      预计 <strong>{r.rankingPoints.average.toFixed(2)}</strong> · 累计{' '}
+                      {r.rankingPoints.total.toFixed(1)}
+                    </small>
+                  )}
                 </span>
                 <span role="cell" className="race-wlt-cell">
                   <span className="race-mobile-label">胜–负–平</span>
@@ -648,8 +679,8 @@ function Ratings({
       <details className="race-model">
         <summary>怎样预估资格赛排名</summary>
         <p>
-          实力指数结合联盟得分估出的单队贡献和历站官方名次，近期、同赛季的成绩权重更高。对阵公布后，
-          模型还会结合已打场次的胜平负，以及剩余场次中各组对阵的预计胜率，预估资格赛名次。奖励积分和官方同分细则可能影响最终结果。
+          预计积分结合已取得的 RP、剩余场次的胜平负概率与本赛季各项奖励 RP。预计名次优先按完赛场均 RP 排列。
+          奖励样本不足时显示赛程与实力估计；同分时的赛中顺序仍可能随官方同分项改变。
         </p>
       </details>
     </section>

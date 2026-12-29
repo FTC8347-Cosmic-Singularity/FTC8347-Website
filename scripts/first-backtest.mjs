@@ -9,7 +9,7 @@ import { hasOfficialStanding } from '../apps/portal/first-progress.mjs';
 
 const byEventKey = ({ season, code }) => season + '/' + code;
 const replayOrder = (a, b) =>
-  (a.time ?? '').localeCompare(b.time ?? '') ||
+  (a.posted ?? a.actualStart ?? a.time ?? '').localeCompare(b.posted ?? b.actualStart ?? b.time ?? '') ||
   Number(a.key.split('-').at(-1)) - Number(b.key.split('-').at(-1)) ||
   a.key.localeCompare(b.key);
 
@@ -283,7 +283,11 @@ async function main() {
             ties: zeros(),
             actualTies: 0,
           }));
-          evaluateMatch(stats, forecasts, Math.sign(target.score[0] - target.score[1]));
+          evaluateMatch(
+            stats,
+            forecasts,
+            target.outcomes?.[0] ?? Math.sign(target.score[0] - target.score[1]),
+          );
         }
       },
       (stage, profiles, fixtures) => {

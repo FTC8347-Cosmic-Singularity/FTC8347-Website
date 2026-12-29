@@ -250,6 +250,7 @@ export function firstFeed(
   const authorization = 'Basic ' + Buffer.from(user + ':' + token).toString('base64');
   const keyFor = (e) => e.season + '/' + e.code;
   const practiceKey = (e) => 'practice/' + keyFor(e);
+  const scoutingKey = (e) => 'scouting-observations/' + keyFor(e);
   const worldKey = (season, id) => 'ftcscout-world/' + season + '/' + id;
 
   function transaction(action) {
@@ -623,7 +624,11 @@ export function firstFeed(
           if (!Object.keys(data).length) throw Error('FIRST has not returned score details');
           publish(key, { version: 2, signature, matches: data });
           if (JSON.stringify(data) !== JSON.stringify(previous?.data.matches)) {
-            if (!playoff) rebuildProjection(event, true);
+            if (!playoff) {
+              revision++;
+              rebuildProjection(event, true);
+              rebuildProjections(ownEvents(event.season).filter((entry) => entry.start > event.end));
+            }
             notify(event);
           }
         }),
@@ -723,7 +728,12 @@ export function firstFeed(
     const previous = projections.get(key);
     if (!force && previous?.revision === revision && previous.practice === practice) return false;
     const profiles = eventRows.all(event.season, event.code).map((r) => JSON.parse(r.body));
-    const matches = fromRow(readPacket.get(event.season, event.code))?.data.matches ?? [];
+    const packet = fromRow(readPacket.get(event.season, event.code))?.data;
+    const qualification = snapshot(qualificationKey(event))?.data.matches;
+    const matches = (packet?.matches ?? []).map((match) => {
+      const scoring = match.qual && publishedScoring(qualification, match);
+      return scoring ? { ...match, scoring } : match;
+    });
     const field = new Set(profiles.map(({ id }) => id));
     for (const { red, blue } of matches) {
       for (const id of [...red, ...blue]) field.add(id);
@@ -732,6 +742,19 @@ export function firstFeed(
     for (const { red, blue } of practice ?? []) {
       for (const id of [...red, ...blue]) ids.add(id);
     }
+    const bonusHistory = ownEvents(event.season)
+      .filter((prior) => prior.end < event.start && prior.type === event.type)
+      .sort((a, b) => b.end.localeCompare(a.end))
+      .slice(0, 4)
+      .flatMap((prior) => {
+        const details = snapshot(qualificationKey(prior))?.data.matches;
+        if (!details) return [];
+        const archived = fromRow(readPacket.get(prior.season, prior.code))?.data.matches ?? [];
+        return archived.flatMap((match) => {
+          const scoring = match.qual && publishedScoring(details, match);
+          return scoring ? [{ ...match, scoring }] : [];
+        });
+      });
     const ratings = projectField(
       event,
       profiles,
@@ -739,6 +762,7 @@ export function firstFeed(
       matches,
       practice ?? [],
       field,
+      { standings: packet?.ranks, scouting: snapshot(scoutingKey(event))?.data, bonusHistory },
     );
     const byTeam = new Map(ratings.map((row) => [row.id, row]));
     const recorded = practice ? practiceResults(event.season, event.code) : null;
@@ -754,7 +778,6 @@ export function firstFeed(
       };
     });
     const standings = practiceStandings(fixtures);
-    const qualification = snapshot(qualificationKey(event))?.data.matches;
     const completed = matches.filter((match) => match.qual && match.score && match.reliable);
     const sample = JSON.stringify(
       completed.map(({ key, red, blue, score, auto }) => [key, red, blue, score, auto]),
@@ -762,9 +785,7 @@ export function firstFeed(
     const metrics =
       previous?.sample === sample && previous.qualification === qualification
         ? previous.metrics
-        : allianceRatings(
-            completed.map((match) => ({ ...match, scoring: publishedScoring(qualification, match) })),
-          );
+        : allianceRatings(completed);
     projections.set(key, {
       revision,
       practice,
@@ -1282,6 +1303,37 @@ export function firstFeed(
     directorySync,
     syncEvent,
     syncAdvancement,
+    // Internal bridge for a trusted scouting producer. Replace the event snapshot to apply corrections.
+    // Each item is {fixture, team, points, confidence}. Points are single-robot game points on the event's scale.
+    replaceScoutingObservations(season, code, observations) {
+      const event = ownEvents(season).find((entry) => entry.code === code);
+      const matches = fromRow(readPacket.get(season, code))?.data.matches;
+      if (!event || !matches) throw new RangeError('Scouting event schedule is unavailable');
+      const participants = new Map(matches.map(({ key, red, blue }) => [key, new Set([...red, ...blue])]));
+      const sample = new Map();
+      for (const { fixture, team, points, confidence } of observations) {
+        const key = `${fixture}/${team}`;
+        if (
+          !participants.get(fixture)?.has(team) ||
+          !Number.isFinite(points) ||
+          points < 0 ||
+          !Number.isFinite(confidence) ||
+          confidence <= 0 ||
+          confidence > 1 ||
+          sample.has(key)
+        )
+          throw new RangeError('Invalid or duplicate scouting observation');
+        sample.set(key, { fixture, team, points, confidence });
+      }
+      const normalized = [...sample.values()].sort(
+        (a, b) => a.fixture.localeCompare(b.fixture) || a.team - b.team,
+      );
+      const key = scoutingKey(event);
+      if (JSON.stringify(snapshot(key)?.data ?? []) === JSON.stringify(normalized)) return false;
+      publish(key, normalized);
+      if (rebuildProjection(event, true)) notify(event);
+      return true;
+    },
     refreshPracticeResult(season, code) {
       const event = ownEvents(season).find((entry) => entry.code === code);
       if (!event) return;

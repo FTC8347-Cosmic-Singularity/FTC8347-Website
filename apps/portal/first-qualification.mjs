@@ -22,13 +22,15 @@ export function officialRank(row) {
   };
 }
 
-const bonusNames = {
-  2025: ['movementRP', 'goalRP', 'patternRP'],
-  2026: ['swarmRP', 'pollinator1RP', 'pollinator2RP'],
+const rules = {
+  2024: { win: 2, bonus: [] },
+  2025: { win: 3, bonus: ['movementRP', 'goalRP', 'patternRP'] },
+  2026: { win: 3, bonus: ['swarmRP', 'pollinator1RP', 'pollinator2RP'] },
 };
+export const rankingPointRules = (season) => rules[season];
 
 function scoringSide(season, row) {
-  const names = bonusNames[season];
+  const names = rankingPointRules(season)?.bonus;
   const bonus = names?.every((name) => typeof row[name] === 'boolean')
     ? Object.fromEntries(names.map((name) => [name, row[name]]))
     : null;

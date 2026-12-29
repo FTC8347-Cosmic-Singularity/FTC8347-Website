@@ -1,4 +1,4 @@
-import { number, type Match, type Rank } from './raceData';
+import { number, type Match, type Rank, type RankingPointProjection } from './raceData';
 
 const decimal = new Intl.NumberFormat('zh-CN', { maximumFractionDigits: 2 });
 const value = (n?: number | null) => (n == null ? '—' : decimal.format(n));
@@ -27,6 +27,30 @@ export function RankPoints({ rank }: { rank?: Rank }) {
       <b>{value(rank?.averageRP)}</b>
       {rank?.totalRP != null && <small>累计 {rank.totalRP}</small>}
     </>
+  );
+}
+
+export function ProjectedRankPoints({ points }: { points?: RankingPointProjection | null }) {
+  if (!points?.estimated) return null;
+  const bonuses = Object.entries(points.remainingBonus);
+  return (
+    <dl className="race-qualification-metrics">
+      <div>
+        <dt>预计完赛场均 RP</dt>
+        <dd>{value(points.average)}</dd>
+      </div>
+      <div>
+        <dt>预计完赛累计 RP</dt>
+        <dd>{value(points.total)}</dd>
+      </div>
+      {points.remaining > 0 &&
+        bonuses.map(([name, total]) => (
+          <div key={name}>
+            <dt>剩余预计 {bonusLabels[name] ?? name} RP</dt>
+            <dd>{value(total)}</dd>
+          </div>
+        ))}
+    </dl>
   );
 }
 

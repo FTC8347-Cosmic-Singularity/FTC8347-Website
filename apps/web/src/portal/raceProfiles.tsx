@@ -27,7 +27,7 @@ import {
   NationalQualification,
   OfficialScoring,
 } from './raceAnalytics';
-import { QualificationDetails, RankPoints } from './raceQualification';
+import { ProjectedRankPoints, QualificationDetails, RankPoints } from './raceQualification';
 
 export type Pick = (id: number) => void;
 const us = 8347;
@@ -530,6 +530,7 @@ export function Dossier({
               场均 RP <RankPoints rank={rank} />
             </p>
           )}
+          <ProjectedRankPoints points={rating?.rankingPoints} />
           <QualificationDetails id={team.id} rank={rank} season={feed.season} matches={qualifiers} />
         </section>
       )}

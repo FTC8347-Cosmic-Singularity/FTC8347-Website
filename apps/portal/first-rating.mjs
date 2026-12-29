@@ -1,5 +1,6 @@
 import { hasOfficialStanding } from './first-progress.mjs';
 import { forecastMatch } from './first-match-model.mts';
+import { projectRankingPoints } from './first-ranking-points.mjs';
 
 function recentWeights(rows) {
   const laterGames = new Map();
@@ -12,7 +13,8 @@ function recentWeights(rows) {
       laterGames.set(id, (laterGames.get(id) ?? 0) + 1);
     }
     const typeWeight = match.qual ? 1 : match.key?.startsWith('R-') ? 0.5 : 0.7;
-    weights.set(match, typeWeight * (0.6 + 0.4 * 2 ** (-later / 12)));
+    // Measure recency by appearances of the four teams. Keep older lineups to help separate partners.
+    weights.set(match, typeWeight * (0.35 + 0.65 * 2 ** (-later / 13)));
   }
   return weights;
 }
@@ -23,7 +25,7 @@ export function fitAlliancePoints(ids, observations, regularization) {
   if (!observations.length) return [];
   const center =
     observations.reduce((sum, [, points, weight]) => sum + points * weight, 0) /
-    (2 * observations.reduce((sum, [, , weight]) => sum + weight, 0));
+    observations.reduce((sum, [alliance, , weight]) => sum + alliance.length * weight, 0);
   const matrix = ids.map((_, i) =>
     Float64Array.from({ length: ids.length + 1 }, (_, j) => (i === j ? regularization : 0)),
   );
@@ -33,7 +35,7 @@ export function fitAlliancePoints(ids, observations, regularization) {
       const i = index.get(id);
       counts[i]++;
       for (const partner of alliance) matrix[i][index.get(partner)] += weight;
-      matrix[i][ids.length] += weight * (points - 2 * center);
+      matrix[i][ids.length] += weight * (points - alliance.length * center);
     }
   }
   for (let i = 0; i < ids.length; i++) {
@@ -53,15 +55,27 @@ export function fitAlliancePoints(ids, observations, regularization) {
 }
 
 // Ridge regression estimates each team's contribution from different alliance combinations.
-export function rateEvent(matches, recent = false) {
+export function rateEvent(matches, recent = false, scouting = []) {
   const rows = matches.filter((m) => (m.qual || recent) && m.score && m.reliable);
   if (recent) {
     rows.sort((a, b) => (a.posted ?? a.time ?? '').localeCompare(b.posted ?? b.time ?? ''));
   }
   const weights = recent ? recentWeights(rows) : null;
   const ids = [...new Set(rows.flatMap((m) => [...m.red, ...m.blue]))];
+  const byFixture = new Map(scouting.length ? rows.map((match) => [match.key, match]) : []);
+  const individual =
+    recent && scouting.length
+      ? scouting.flatMap(({ fixture, team, points, confidence }) => {
+          const match = byFixture.get(fixture);
+          const side = match?.red.includes(team) ? 0 : match?.blue.includes(team) ? 1 : -1;
+          if (side < 0) return [];
+          return [
+            [[team], Math.min(points, Math.max(0, match.score[side])), 0.7 * confidence * weights.get(match)],
+          ];
+        })
+      : [];
 
-  function fit(scores) {
+  function fit(scores, supplemental = []) {
     const observations = rows.flatMap((m) => {
       const points = scores(m);
       if (!points) return [];
@@ -71,11 +85,11 @@ export function rateEvent(matches, recent = false) {
         [m.blue, points[1], weight],
       ];
     });
-    return fitAlliancePoints(ids, observations, 3).map((value) =>
+    return fitAlliancePoints(ids, [...observations, ...supplemental], 3).map((value) =>
       value === null ? null : Math.round(value * 10) / 10,
     );
   }
-  const points = fit((m) => m.score);
+  const points = fit((m) => m.score, individual);
   const auto = recent ? [] : fit((m) => m.auto);
   const counts = new Map();
   for (const m of rows) for (const id of [...m.red, ...m.blue]) counts.set(id, (counts.get(id) ?? 0) + 1);
@@ -207,10 +221,10 @@ function expectedResults(matches, ratings) {
   });
   const scores = fixtures.flatMap((m) => m.score ?? []);
   const scaleScore = scores.length ? scoreScale(scores, (center) => Math.max(16, center * 0.28)) : null;
-  for (const { red, blue, score } of fixtures) {
+  for (const { red, blue, score, outcomes, exceptions } of fixtures) {
     const forecast = score ? null : forecastMatch(red, blue, ratings);
     const redWin = score
-      ? 0.5 + 0.5 * Math.sign(score[0] - score[1])
+      ? 0.5 + 0.5 * (outcomes?.[0] ?? Math.sign(score[0] - score[1]))
       : forecast
         ? forecast.redWin + forecast.tie / 2
         : 0.5;
@@ -221,6 +235,7 @@ function expectedResults(matches, ratings) {
         ? scaleScore(score[side])
         : alliance.reduce((sum, id) => sum + ((ratings.get(id)?.index ?? 50) - 50), 0) / 1.4;
       for (const id of alliance) {
+        if (exceptions?.[id] === 'surrogate') continue;
         const row = results.get(id) ?? { wins: 0, scoring: 0, games: 0, remaining: 0, remainingWins: 0 };
         row.wins += win;
         row.scoring += scoring;
@@ -236,13 +251,21 @@ function expectedResults(matches, ratings) {
   return results;
 }
 
-export function projectField(event, profiles, history, matches = [], extraResults = [], field = null) {
+export function projectField(
+  event,
+  profiles,
+  history,
+  matches = [],
+  extraResults = [],
+  field = null,
+  { standings = [], scouting = [], bonusHistory = [] } = {},
+) {
   const byTeam = new Map(profiles.map((row) => [row.id, row.model]));
   const scored = new Map();
   for (const match of [...matches, ...extraResults]) {
     if (match.score && match.reliable) scored.set(match.key, match);
   }
-  const recent = rateEvent([...scored.values()], true);
+  const recent = rateEvent([...scored.values()], true, scouting);
   const teams = [...new Set([...byTeam.keys(), ...history.keys(), ...recent.keys()])].map((id) => ({
     id,
     local: byTeam.get(id) ?? null,
@@ -269,7 +292,7 @@ export function projectField(event, profiles, history, matches = [], extraResult
     }
     if (liveScale && row.form?.games) {
       const prior = 3 + Math.min(row.evidence, 14);
-      const weight = row.form.games === 1 ? 0.9 : 3.5 * row.form.games;
+      const weight = row.form.games === 1 ? 1.5 : 3.5 * row.form.games;
       row.power = (row.power * prior + liveScale(row.form.points) * weight) / (prior + weight);
       row.evidence += weight;
       row.games += row.form.games;
@@ -283,6 +306,7 @@ export function projectField(event, profiles, history, matches = [], extraResult
     ]),
   );
   const results = expectedResults(matches, inputs);
+  const points = projectRankingPoints(event.season, matches, standings, inputs, bonusHistory);
   const byPower = teams
     .filter((row) => row.evidence)
     .map(({ id, power }) => [id, Math.round(power * 10)])
@@ -309,23 +333,35 @@ export function projectField(event, profiles, history, matches = [], extraResult
       remaining: result?.remaining ?? 0,
       remainingWins: result?.remaining ? Math.round(result.remainingWins * 100) / 100 : null,
       rankScore: evidence ? Math.round(rankScore * 10) / 10 : null,
+      rankingPoints: points.get(id) ?? null,
       games,
       sources,
       local,
       confidence: games >= 12 && evidence >= 6 ? 'high' : games >= 4 && evidence >= 4 ? 'medium' : 'low',
     };
   });
-  ratings.sort(
-    (a, b) => (b.rankScore ?? -Infinity) - (a.rankScore ?? -Infinity) || b.games - a.games || a.id - b.id,
-  );
+  const compare = (a, b) => {
+    const rpA = a.rankingPoints;
+    const rpB = b.rankingPoints;
+    if (rpA && rpB) {
+      const tiebreak = rpA.officialRank && rpB.officialRank ? rpA.officialRank - rpB.officialRank : 0;
+      return rpB.average - rpA.average || tiebreak || (b.rankScore ?? 0) - (a.rankScore ?? 0);
+    }
+    return (
+      Number(Boolean(rpB)) - Number(Boolean(rpA)) || (b.rankScore ?? -Infinity) - (a.rankScore ?? -Infinity)
+    );
+  };
+  ratings.sort((a, b) => compare(a, b) || b.games - a.games || a.id - b.id);
   let rank = 0,
     previous = null,
     place = 0;
   return ratings.map(({ rankScore, ...row }) => {
-    if (rankScore == null || (field && !field.has(row.id))) return { ...row, rank: null };
+    if ((rankScore == null && !row.rankingPoints) || (field && !field.has(row.id)))
+      return { ...row, rank: null };
     place++;
-    if (rankScore !== previous) rank = place;
-    previous = rankScore;
+    const current = { ...row, rankScore };
+    if (!previous || compare(previous, current)) rank = place;
+    previous = current;
     return { ...row, rank };
   });
 }

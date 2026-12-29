@@ -91,6 +91,13 @@ export type Meet = {
   eventType?: string | null;
 };
 export type Model = { games: number; points: number | null; auto: number | null; percentile: number | null };
+export type RankingPointProjection = {
+  average: number;
+  total: number;
+  remaining: number;
+  estimated: boolean;
+  remainingBonus: { [name: string]: number };
+};
 export type Rating = {
   id: number;
   rank: number | null;
@@ -98,6 +105,7 @@ export type Rating = {
   strengthRank?: number | null;
   remaining?: number;
   remainingWins?: number | null;
+  rankingPoints?: RankingPointProjection | null;
   games: number;
   sources: number;
   local: Model | null;

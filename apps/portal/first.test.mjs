@@ -14,6 +14,7 @@ import { openPractice } from './practice.mjs';
 import { officialRank, postedQualificationDetails, publishedScoring } from './first-qualification.mjs';
 import { allianceRatings } from './first-alliance-ratings.mjs';
 import { projectAdvancement, projectPlayoffs, qualificationPoints } from './first-advancement-forecast.mjs';
+import { projectRankingPoints } from './first-ranking-points.mjs';
 
 const fixture = {
   tournamentLevel: 'QUALIFICATION',
@@ -845,6 +846,82 @@ test('venue power stays separate from projected rank and published results repla
   const [withPlayoff] = pair([...final, { ...final[0], key: 'P1', qual: false }]);
   assert.equal(withPlayoff.games, won.games + 1);
   assert.equal(withPlayoff.remaining, 0);
+  const [officialLoser, officialWinner] = pair(
+    final.map((match, index) => ({ ...match, outcomes: index ? [1, -1] : [-1, 1] })),
+  );
+  assert.ok(officialLoser.rank > officialWinner.rank);
+  const [surrogate, regular] = pair([{ ...board[0], exceptions: { 1: 'surrogate' } }, board[1]]);
+  assert.equal(surrogate.remaining, 0);
+  assert.equal(regular.remaining, 1);
+});
+test('live odds respond to sustained changes across partners and cool after an isolated spike', () => {
+  const event = { season: 2026, code: 'Q2', start: '2026-11-24' };
+  const teams = Array.from({ length: 8 }, (_, index) => ({ id: index + 1 }));
+  const rounds = [
+    [
+      [1, 2],
+      [3, 4],
+      [5, 6],
+      [7, 8],
+    ],
+    [
+      [1, 3],
+      [5, 7],
+      [2, 4],
+      [6, 8],
+    ],
+    [
+      [1, 5],
+      [2, 6],
+      [3, 7],
+      [4, 8],
+    ],
+    [
+      [1, 4],
+      [5, 8],
+      [2, 3],
+      [6, 7],
+    ],
+    [
+      [1, 6],
+      [3, 8],
+      [2, 5],
+      [4, 7],
+    ],
+    [
+      [1, 7],
+      [2, 8],
+      [3, 5],
+      [4, 6],
+    ],
+    [
+      [1, 8],
+      [4, 5],
+      [2, 7],
+      [3, 6],
+    ],
+  ];
+  const probability = (changes) => {
+    const matches = changes.flatMap((delta, round) => {
+      const [red, blue, otherRed, otherBlue] = rounds[round % rounds.length];
+      return [
+        { key: `Q-${round}-0`, red, blue, score: [100 + delta, 100] },
+        { key: `Q-${round}-1`, red: otherRed, blue: otherBlue, score: [100, 100] },
+      ].map((match) => ({ ...match, qual: true, reliable: true, time: String(round).padStart(2, '0') }));
+    });
+    const scores = new Map(projectField(event, teams, new Map(), matches).map((row) => [row.id, row]));
+    return forecastMatch([1, 2], [3, 4], scores).redWin;
+  };
+  const steady = [0, 0, 0, 0, 0];
+  const before = probability(steady);
+  const spike = probability([...steady, 72]);
+  const sustained = probability([...steady, 72, 72, 72, 72]);
+  const reverted = probability([...steady, 72, 0, 0, 0]);
+  const decline = probability([...steady, -72, -72, -72, -72]);
+  assert.ok(spike > before);
+  assert.ok(sustained > spike + 0.1);
+  assert.ok(reverted < spike);
+  assert.ok(decline < before - 0.1);
 });
 test('2v2 probabilities respond to partner changes, preserve symmetry and identify sparse lineups', () => {
   const ratings = new Map([77, 28, 54, 52, 65, 50].map((index, i) => [i + 1, { index, local: null }]));
@@ -861,6 +938,36 @@ test('2v2 probabilities respond to partner changes, preserve symmetry and identi
   assert.ok(Math.abs(missing.redWin - missing.blueWin) < Math.abs(neutral.redWin - neutral.blueWin));
   assert.equal(forecastMatch([1, 2], [2, 4], ratings), null);
   assert.equal(forecastMatch([1, 2], [98, 99], ratings), null);
+});
+test('RP projections reconcile official totals, estimate each bonus and exclude surrogate appearances', () => {
+  const bonus = (swarmRP, pollinator1RP, pollinator2RP) => ({
+    bonus: { swarmRP, pollinator1RP, pollinator2RP },
+  });
+  const posted = {
+    key: 'Q-0-1',
+    qual: true,
+    reliable: true,
+    red: [1, 2],
+    blue: [3, 4],
+    score: [120, 100],
+    scoring: [bonus(true, true, false), bonus(false, false, false)],
+  };
+  const upcoming = { ...posted, key: 'Q-0-2', score: null, scoring: null, exceptions: { 2: 'surrogate' } };
+  const standings = [{ id: 1, rank: 1, counted: 1, averageRP: 5, totalRP: 5 }];
+  const ratings = new Map([1, 2, 3, 4].map((id) => [id, { index: 50, local: null }]));
+  const estimated = projectRankingPoints(2026, [posted, upcoming], standings, ratings);
+  assert.equal(estimated.get(1).remaining, 1);
+  assert.equal(estimated.get(2).remaining, 0);
+  assert.ok(estimated.get(1).remainingBonus.swarmRP > estimated.get(3).remainingBonus.swarmRP);
+  assert.ok(estimated.get(1).remainingBonus.swarmRP > estimated.get(1).remainingBonus.pollinator2RP);
+  assert.equal(estimated.get(2).total, 5);
+  assert.equal(projectRankingPoints(2026, [upcoming], [], ratings).size, 0);
+  assert.ok(projectRankingPoints(2026, [upcoming], [], ratings, [posted]).get(1).estimated);
+
+  const corrected = { ...posted, score: [120, 100], scoring: undefined, outcomes: [-1, 1] };
+  const final = projectRankingPoints(2026, [corrected], standings, ratings);
+  assert.deepEqual([final.get(1).total, final.get(1).estimated, final.get(1).officialRank], [5, false, 1]);
+  assert.equal(final.has(2), false);
 });
 test('alliance scoring distinguishes teams with equal qualification records', () => {
   const event = { season: 2026, code: 'Q2', start: '2026-11-22' };
@@ -1123,6 +1230,30 @@ test('member-reported practice results are public, lineup-specific, and supersed
   assert.throws(() => practice.saveResult(actor, { ...input, revision: 3 }), { status: 409 });
   unsubscribe();
 });
+test('trusted scouting snapshots update live ratings and support corrections without exposing records', async (t) => {
+  const feed = firstFeed('example', 'private', { request: async (url) => Response.json(example(url)) });
+  t.after(() => feed.close());
+  await feed.refreshLive();
+  const read = () => feed('CN', new URLSearchParams('full'));
+  const [match] = read().all.filter((row) => row.score && row.reliable);
+  const observation = { fixture: match.key, team: match.blue[0], points: match.score[1], confidence: 1 };
+  const index = () => read().ratings.find((rating) => rating.id === observation.team).index;
+  const original = index();
+  const notifications = [];
+  feed.subscribe(() => notifications.push(index()));
+  assert.throws(
+    () => feed.replaceScoutingObservations(2026, 'CN', [{ ...observation, team: 999 }]),
+    RangeError,
+  );
+  assert.throws(() => feed.replaceScoutingObservations(2026, 'CN', [observation, observation]), RangeError);
+  assert.equal(feed.replaceScoutingObservations(2026, 'CN', [observation]), true);
+  assert.ok(index() > original);
+  assert.equal(feed.replaceScoutingObservations(2026, 'CN', [observation]), false);
+  assert.equal(Object.hasOwn(read(), 'scoutingObservations'), false);
+  assert.equal(feed.replaceScoutingObservations(2026, 'CN', []), true);
+  assert.deepEqual(notifications, [notifications[0], original]);
+});
+
 test('scouting records are member-only, team and fixture checked, own edits versioned', async () => {
   const feed = firstFeed('example', 'private', { request: async (url) => Response.json(example(url)) });
   await feed.refreshLive();
