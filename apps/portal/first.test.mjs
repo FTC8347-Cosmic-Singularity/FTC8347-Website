@@ -145,6 +145,12 @@ test('national forecasts apply FIRST qualification points, skips, bracket update
   assert.equal(find(start).selection, 18);
   assert.equal(find(start).playoff, 0);
   assert.deepEqual([find(start).best, find(start).worst], [2, 5]);
+  const atCut = predict({ slots: 3 });
+  assert.ok(find(atCut).directChance[0] > 0 && find(atCut).directChance[1] < 1);
+  assert.equal(find(atCut).pointsToCut, 0);
+  const outside = predict({ slots: 1 });
+  assert.deepEqual(find(outside).directChance, [0, 0]);
+  assert.ok(find(outside).pointsToCut > 0);
 
   const m4 = settledPlayoff(4, 2, 3, 2, [-1, 1]);
   const matches = [...forecastFixture.matches, m4];
@@ -162,6 +168,8 @@ test('national forecasts apply FIRST qualification points, skips, bracket update
   assert.equal(find(afterAward, 40001).judging, 60);
   assert.equal(find(afterAward, 40001).best, 1);
   assert.ok(find(afterAward).best > find(live).best);
+  const judgesChoice = predict({ matches, awards: [{ id: 8347, name: "Judges' Choice Award", place: 1 }] });
+  assert.equal(find(judgesChoice).judging, 12);
   const official = predict({
     matches,
     pointRows: bracketRanks.map((team) => ({
@@ -170,6 +178,7 @@ test('national forecasts apply FIRST qualification points, skips, bracket update
     })),
   });
   assert.equal(official.officialPoints, true);
+  assert.equal(find(official).directChance, null);
   assert.deepEqual(
     [find(official).rank, find(official).best, find(official).worst, find(official).points],
     [1, 1, 1, 42],

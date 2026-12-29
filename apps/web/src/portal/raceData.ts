@@ -136,6 +136,8 @@ export type AdvancementProjection = {
     rank: number | null;
     best: number | null;
     worst: number | null;
+    directChance: [number, number] | null;
+    pointsToCut: number | null;
     points: number;
     qualification: number;
     selection: number;

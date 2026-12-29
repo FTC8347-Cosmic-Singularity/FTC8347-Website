@@ -80,7 +80,7 @@ function judgingPoints(awards) {
   const counted = new Set();
   for (const { id, name, place } of awards) {
     const category = name?.match(
-      /^(Inspire|Think|Connect|Reach|Sustain|Innovate|Control|Design) Award\b/i,
+      /^(Inspire|Think|Connect|Reach|Sustain|Innovate|Control|Design|Judges['’] Choice) Award\b/i,
     )?.[1];
     if (!category) continue;
     const position = Number(name.match(/\b([123])(?:st|nd|rd) Place\b/i)?.[1] ?? place ?? 1);
@@ -338,7 +338,10 @@ export function projectAdvancement({
     };
   });
   const totals = new Map(
-    rows.map(({ id }) => [id, { minimum: Infinity, expected: 0, best: Infinity, worst: 0 }]),
+    rows.map(({ id }) => [
+      id,
+      { minimum: Infinity, expected: 0, best: Infinity, worst: 0, qualified: 0, possible: 0, gap: Infinity },
+    ]),
   );
   const weight = scenarios.reduce((sum, scenario) => sum + scenario.weight, 0);
   for (const scenario of scenarios) {
@@ -357,20 +360,27 @@ export function projectAdvancement({
       })
       .filter((row) => canAdvance(row.status))
       .sort(compare);
-    let best = 0;
-    for (let i = 0; i < results.length; i++) {
-      if (i === 0 || compare(results[i - 1], results[i])) best = i + 1;
-      const total = totals.get(results[i].id);
-      total.best = Math.min(total.best, best);
-      // A tie with no published final tiebreaker could occupy any place in its group.
-      let worst = i + 1;
-      while (worst < results.length && !compare(results[i], results[worst])) worst++;
-      total.worst = Math.max(total.worst, worst);
+    const cut = results[slots - 1];
+    for (let i = 0; i < results.length;) {
+      let end = i + 1;
+      while (end < results.length && !compare(results[i], results[end])) end++;
+      for (let j = i; j < end; j++) {
+        const row = results[j];
+        const total = totals.get(row.id);
+        total.best = Math.min(total.best, i + 1);
+        total.worst = Math.max(total.worst, end);
+        // When a tie straddles the cut, the remaining tiebreaker has no assigned probability.
+        if (i < slots) total.possible += scenario.weight;
+        if (end <= slots) total.qualified += scenario.weight;
+        const gap = end <= slots || !cut ? 0 : cut.points - row.points + 1;
+        total.gap = Math.min(total.gap, gap);
+      }
+      i = end;
     }
   }
   const sorted = rows
     .map(({ id, status, qualification, selection, judging, stats }) => {
-      const { minimum, expected, best, worst } = totals.get(id);
+      const { minimum, expected, best, worst, qualified, possible, gap } = totals.get(id);
       return {
         id,
         status,
@@ -382,6 +392,8 @@ export function projectAdvancement({
         stats,
         best: Number.isFinite(best) ? best : null,
         worst: worst || null,
+        directChance: !officialPoints && worst ? [qualified / weight, possible / weight] : null,
+        pointsToCut: !officialPoints && Number.isFinite(gap) ? gap : null,
       };
     })
     .sort(compare);

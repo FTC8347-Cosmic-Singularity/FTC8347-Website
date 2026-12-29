@@ -255,6 +255,17 @@ const advancementTime = new Intl.DateTimeFormat('zh-CN', {
   hour12: false,
 });
 
+function directChanceLabel(chance: [number, number]) {
+  const percent = (p: number) => {
+    if (p <= 0 || p >= 1) return `${Math.round(p * 100)}%`;
+    if (p < 0.001) return '<0.1%';
+    if (p > 0.999) return '>99.9%';
+    return `${(p * 100).toFixed(1).replace(/\.0$/, '')}%`;
+  };
+  const [low, high] = chance.map(percent);
+  return low === high ? low : `${low}–${high}`;
+}
+
 export function NationalQualification({ feed, team, id }: { feed: Feed; team: number; id: string }) {
   const forecast = feed.advancementForecast;
   const row = forecast?.rows.find((entry) => entry.id === team);
@@ -296,6 +307,7 @@ export function NationalQualification({ feed, team, id }: { feed: Feed; team: nu
           ? '区间均在直通线外'
           : '区间横跨直通线';
   const confirmed = row.qualification + row.selection + row.judging + row.playoff;
+  const showForecast = !forecast.officialPoints && !feed.advancement?.entries.length;
   return (
     <section className="race-team-section race-national" id={id} aria-labelledby={id + '-title'}>
       <header>
@@ -306,14 +318,20 @@ export function NationalQualification({ feed, team, id }: { feed: Feed; team: nu
         <div>
           <dt>{forecast.officialPoints ? '本站直通顺位' : '预计直通顺位'}</dt>
           <dd className="race-national-position">{row.rank == null ? '—' : `第 ${row.rank} 名`}</dd>
-          {edge && !forecast.officialPoints && <span>{edge}</span>}
+          {edge && showForecast && <span>{edge}</span>}
         </div>
         <div>
           <dt>官方晋级状态</dt>
           <dd>{actualLabel}</dd>
-          {row.rank != null && !forecast.officialPoints && <span>赛果区间 {range}</span>}
+          {row.rank != null && showForecast && <span>赛果区间 {range}</span>}
         </div>
       </dl>
+      {showForecast && row.directChance && (
+        <div className="race-team-context">
+          <strong>按已公布奖项的直通机会 {directChanceLabel(row.directChance)}</strong>
+          {!!row.pointsToCut && <span>最有利赛果下，再得 {row.pointsToCut} 分可稳过当前直通线</span>}
+        </div>
+      )}
       {additional?.status !== 'qualified' && (
         <p>
           国赛增补 ·{' '}
@@ -338,7 +356,7 @@ export function NationalQualification({ feed, team, id }: { feed: Feed; team: nu
         <span>淘汰赛 {row.playoff}</span>
         <span>评审 {row.judging}</span>
       </p>
-      {!forecast.officialPoints && <p>区间按剩余淘汰赛和已公布奖项计算。后续奖项可能改变顺位。</p>}
+      {showForecast && <p>模拟每个剩余对阵。评审分按已公布奖项计入，后续奖项可能改变顺位和直通线。</p>}
       {(forecast.eligibilityPending || row.status === 'unknown') && (
         <p>部分队伍的晋级资格仍待 FIRST 确认。</p>
       )}
@@ -357,6 +375,7 @@ export function EventResults({ feed, teams, pick }: { feed: Feed; teams: Map<num
   const forecast = feed.advancementForecast;
   const national = feed.nationalAdvancement;
   const nationalSources = national?.sources;
+  const showForecast = forecast && !forecast.officialPoints && !feed.advancement?.entries.length;
   const predicted = forecast?.rows.filter((row) => row.rank != null) ?? [];
   const advancementLink =
     'https://ftc-events.firstinspires.org/' + season + '/' + feed.event?.code + '/advancement';
@@ -390,7 +409,7 @@ export function EventResults({ feed, teams, pick }: { feed: Feed; teams: Map<num
             </h3>
             <span>本站 {forecast.slots} 个直通名额</span>
           </header>
-          {!forecast.officialPoints && <p>按模拟平均积分排列，含已公布奖项。点击队号查看该队的赛果区间。</p>}
+          {showForecast && <p>按模拟平均积分排列。直通机会按剩余淘汰赛和已公布奖项计算。</p>}
           {forecast.eligibilityPending && <p>部分往站晋级名单仍待同步。</p>}
           <div className="race-data-scroll" role="region" aria-label="国赛资格顺位表" tabIndex={0}>
             <table className="race-data-table race-national-table">
@@ -399,6 +418,7 @@ export function EventResults({ feed, teams, pick }: { feed: Feed; teams: Map<num
                   <th scope="col">顺位</th>
                   <th scope="col">队伍</th>
                   <th scope="col">{forecast.officialPoints ? '积分' : '预计积分'}</th>
+                  {showForecast && <th scope="col">直通机会</th>}
                 </tr>
               </thead>
               <tbody>
@@ -411,6 +431,7 @@ export function EventResults({ feed, teams, pick }: { feed: Feed; teams: Map<num
                       </button>
                     </th>
                     <td>{forecast.officialPoints ? number(row.points) : row.points.toFixed(1)}</td>
+                    {showForecast && <td>{row.directChance ? directChanceLabel(row.directChance) : '—'}</td>}
                   </tr>
                 ))}
               </tbody>
