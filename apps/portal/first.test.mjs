@@ -288,7 +288,10 @@ test('live advancement feeds apply a prior event cutoff and update the selected 
   const announcement = read('CNQ', params).nationalAdvancement.announcement;
   assert.equal(announcement.count, 20);
   assert.equal(announcement.championshipSize, 80);
-  assert.deepEqual(announcement.teams, [34088]);
+  assert.equal(announcement.teams.length, announcement.count);
+  assert.equal(new Set(announcement.teams.map(({ id }) => id)).size, announcement.count);
+  assert.deepEqual(announcement.teams[0], { id: 34088, location: '新加坡' });
+  assert.deepEqual(announcement.teams.at(-1), { id: 19877, location: '重庆' });
   assert.equal(read('CNQ', params).advancementForecast.updated, first.updated);
   stage++;
   t.mock.timers.setTime(Date.now() + 10000);

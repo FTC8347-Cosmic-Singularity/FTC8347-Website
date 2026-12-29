@@ -190,7 +190,7 @@ export type Feed = {
       source: string;
       count: number;
       championshipSize: number;
-      teams: number[];
+      teams: { id: number; location: string }[];
       replay: string;
       timestamp: string;
     };

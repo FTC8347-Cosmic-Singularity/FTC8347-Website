@@ -272,7 +272,7 @@ export function NationalQualification({ feed, team, id }: { feed: Feed; team: nu
   const sources = feed.nationalAdvancement?.sources;
   const announcement = feed.nationalAdvancement?.announcement;
   const additional = sources?.additional.find((entry) => entry.id === team);
-  const announced = !additional && announcement?.teams?.includes(team);
+  const announced = !additional && announcement?.teams?.some(({ id }) => id === team);
   if ((!forecast || !row) && !additional && !announced) return null;
   const actual = feed.advancement?.entries.find((entry) => entry.id === team);
   const actualLabel =
@@ -281,7 +281,7 @@ export function NationalQualification({ feed, team, id }: { feed: Feed; team: nu
       : additional?.status === 'qualified'
         ? '已获国赛增补资格'
         : announced
-          ? '已获国赛增补资格 · 组委会现场公告'
+          ? '已获国赛增补资格 · 组委会公众号公告'
           : actual
             ? (advancementStatuses[actual.status] ?? actual.status)
             : row?.status === 'already'
@@ -344,7 +344,9 @@ export function NationalQualification({ feed, team, id }: { feed: Feed; team: nu
           {additional
             ? advancementStatuses[additional.status]
             : announcement
-              ? `组委会公布 ${announcement.count} 个增补名额，该队资格待核对`
+              ? announcement.teams.length >= announcement.count
+                ? '未列入组委会增补名单'
+                : '该队资格待核对'
               : !sources
                 ? '来源同步中'
                 : sources.additionalSlots === null && !sources.additional.length
@@ -384,12 +386,17 @@ export function EventResults({ feed, teams, pick }: { feed: Feed; teams: Map<num
   const national = feed.nationalAdvancement;
   const nationalSources = national?.sources;
   const announcement = national?.announcement;
-  const apiAdditional = nationalSources?.additional ?? [];
+  const publishedTeams = announcement?.teams ?? [];
+  const apiAdditional = new Map(nationalSources?.additional.map((entry) => [entry.id, entry.status]));
   const additionalTeams = [
-    ...(announcement?.teams ?? [])
-      .filter((id) => !apiAdditional.some((entry) => entry.id === id))
-      .map((id) => ({ id, status: 'qualified', onsite: true })),
-    ...apiAdditional.map((entry) => ({ ...entry, onsite: false })),
+    ...publishedTeams.map(({ id, location }) => ({
+      id,
+      location,
+      status: apiAdditional.get(id) ?? 'qualified',
+    })),
+    ...[...apiAdditional]
+      .filter(([id]) => !publishedTeams.some((team) => team.id === id))
+      .map(([id, status]) => ({ id, status, location: null })),
   ];
   const confirmedAdditional = additionalTeams.filter((entry) => entry.status === 'qualified').length;
   const showForecast = forecast && !forecast.officialPoints && !feed.advancement?.entries.length;
@@ -476,10 +483,11 @@ export function EventResults({ feed, teams, pick }: { feed: Feed; teams: Map<num
                 </strong>
               </p>
               <p>
-                已核实 {confirmedAdditional} 支。
-                {confirmedAdditional < announcement.count && '现场公告称其余队伍名单下周公布。'}{' '}
+                已确认增补 {confirmedAdditional} 支 · 名单来源 {announcement.source}
+              </p>
+              <p>
                 <a href={announcement.replay} target="_blank" rel="noreferrer">
-                  {announcement.source} · 回放 {announcement.timestamp} ↗
+                  广州二名额公告 · 回放 {announcement.timestamp} ↗
                 </a>
               </p>
             </>
@@ -501,21 +509,14 @@ export function EventResults({ feed, teams, pick }: { feed: Feed; teams: Map<num
           )}
           {additionalTeams.length > 0 && (
             <ul>
-              {additionalTeams.map(({ id, status, onsite }) => (
+              {additionalTeams.map(({ id, status, location }) => (
                 <li key={id} data-house={id === 8347 || undefined}>
-                  {teams.has(id) ? (
-                    <button onClick={() => pick(id)}>
-                      #{id} {teams.get(id)?.name}
-                    </button>
-                  ) : (
-                    <strong>#{id}</strong>
-                  )}
+                  <button onClick={() => pick(id)}>
+                    #{id} {teams.get(id)?.name}
+                  </button>
                   <span>
-                    {onsite
-                      ? '组委会现场确认'
-                      : status === 'qualified'
-                        ? '已确认增补'
-                        : advancementStatuses[status]}
+                    {location && `${location} · `}
+                    {status === 'qualified' ? '已确认增补' : advancementStatuses[status]}
                   </span>
                 </li>
               ))}
