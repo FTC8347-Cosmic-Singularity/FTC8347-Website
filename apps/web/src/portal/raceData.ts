@@ -182,6 +182,15 @@ export type Feed = {
     leagueRanks: Rank[];
   };
   advancementForecast?: AdvancementProjection;
+  nationalAdvancement?: {
+    target: string;
+    sources: {
+      directSlots: number;
+      directTeams: number;
+      additionalSlots: number | null;
+      additional: { id: number; status: string }[];
+    } | null;
+  };
   playoffPath?: { seed: number; next: PlayoffPathNode };
   advancement?: {
     target?: string | null;

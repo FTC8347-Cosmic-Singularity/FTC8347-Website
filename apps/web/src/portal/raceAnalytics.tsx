@@ -258,37 +258,53 @@ const advancementTime = new Intl.DateTimeFormat('zh-CN', {
 export function NationalQualification({ feed, team, id }: { feed: Feed; team: number; id: string }) {
   const forecast = feed.advancementForecast;
   const row = forecast?.rows.find((entry) => entry.id === team);
-  if (!forecast || !row) return null;
+  const sources = feed.nationalAdvancement?.sources;
+  const additional = sources?.additional.find((entry) => entry.id === team);
+  if ((!forecast || !row) && !additional) return null;
   const actual = feed.advancement?.entries.find((entry) => entry.id === team);
-  const actualLabel = actual
-    ? (advancementStatuses[actual.status] ?? actual.status) +
-      (actual.slot && actual.status === 'qualified' ? ` · 官方名额 ${actual.slot}` : '')
-    : row.status === 'already'
-      ? '已从前站晋级'
-      : row.status === 'ineligible'
-        ? '本站无晋级资格'
-        : feed.advancement?.entries.length
-          ? '未列入本站名单'
-          : '名单待公布';
+  const actualLabel =
+    actual?.status === 'qualified'
+      ? '本站直通' + (actual.slot ? ` · 官方积分表第 ${actual.slot} 名` : '')
+      : additional?.status === 'qualified'
+        ? '已获国赛增补资格'
+        : actual
+          ? (advancementStatuses[actual.status] ?? actual.status)
+          : row?.status === 'already'
+            ? '已从前站晋级'
+            : row?.status === 'ineligible'
+              ? '本站无晋级资格'
+              : feed.advancement?.entries.length
+                ? '未列入本站直通名单'
+                : '名单待公布';
+  if (!forecast || !row) {
+    return (
+      <section className="race-team-section race-national" id={id}>
+        <h3>国赛增补</h3>
+        <p>
+          {additional?.status === 'qualified' ? actualLabel : advancementStatuses[additional?.status ?? '']}
+        </p>
+      </section>
+    );
+  }
   const range = row.best === row.worst ? `第 ${row.best} 名` : `第 ${row.best}–${row.worst} 名`;
   const edge =
     row.rank == null || row.best == null || row.worst == null
       ? null
       : row.worst <= forecast.slots
-        ? '区间均在名额内'
+        ? '区间均在直通线内'
         : row.best > forecast.slots
-          ? '区间均在名额外'
-          : '区间横跨名额线';
+          ? '区间均在直通线外'
+          : '区间横跨直通线';
   const confirmed = row.qualification + row.selection + row.judging + row.playoff;
   return (
     <section className="race-team-section race-national" id={id} aria-labelledby={id + '-title'}>
       <header>
-        <h3 id={id + '-title'}>国赛资格顺位</h3>
-        <span>本站 {forecast.slots} 个名额</span>
+        <h3 id={id + '-title'}>国赛资格</h3>
+        <span>本站 {forecast.slots} 个直通名额</span>
       </header>
       <dl className="race-national-readout">
         <div>
-          <dt>{forecast.officialPoints ? '按已公布积分排序' : '预计顺位'}</dt>
+          <dt>{forecast.officialPoints ? '本站直通顺位' : '预计直通顺位'}</dt>
           <dd className="race-national-position">{row.rank == null ? '—' : `第 ${row.rank} 名`}</dd>
           {edge && !forecast.officialPoints && <span>{edge}</span>}
         </div>
@@ -298,6 +314,18 @@ export function NationalQualification({ feed, team, id }: { feed: Feed; team: nu
           {row.rank != null && !forecast.officialPoints && <span>赛果区间 {range}</span>}
         </div>
       </dl>
+      {additional?.status !== 'qualified' && (
+        <p>
+          国赛增补 ·{' '}
+          {additional
+            ? advancementStatuses[additional.status]
+            : !sources
+              ? '来源同步中'
+              : sources.additionalSlots === null && !sources.additional.length
+                ? 'FIRST 尚未公布'
+                : '当前名单未列入该队'}
+        </p>
+      )}
       <div className="race-team-context">
         <strong>
           {forecast.officialPoints ? '晋级总分' : '至少已获'} {confirmed} 分
@@ -327,6 +355,8 @@ export function EventResults({ feed, teams, pick }: { feed: Feed; teams: Map<num
   const league = feed.eventExtras?.leagueRanks ?? [];
   const season = feed.season;
   const forecast = feed.advancementForecast;
+  const national = feed.nationalAdvancement;
+  const nationalSources = national?.sources;
   const predicted = forecast?.rows.filter((row) => row.rank != null) ?? [];
   const advancementLink =
     'https://ftc-events.firstinspires.org/' + season + '/' + feed.event?.code + '/advancement';
@@ -358,7 +388,7 @@ export function EventResults({ feed, teams, pick }: { feed: Feed; teams: Map<num
             <h3 id="race-national-results">
               {forecast.officialPoints ? '国赛资格积分顺位' : '国赛资格预测'}
             </h3>
-            <span>{forecast.slots} 个名额</span>
+            <span>本站 {forecast.slots} 个直通名额</span>
           </header>
           {!forecast.officialPoints && <p>按模拟平均积分排列，含已公布奖项。点击队号查看该队的赛果区间。</p>}
           {forecast.eligibilityPending && <p>部分往站晋级名单仍待同步。</p>}
@@ -388,6 +418,51 @@ export function EventResults({ feed, teams, pick }: { feed: Feed; teams: Map<num
           </div>
         </section>
       )}
+      {national && (
+        <section className="race-event-advancement" aria-labelledby="race-national-additional">
+          <header>
+            <h3 id="race-national-additional">国赛增补</h3>
+            <a
+              href={`https://ftc-events.firstinspires.org/${season}/${national.target}/advancement`}
+              target="_blank"
+              rel="noreferrer"
+            >
+              FIRST 国赛晋级来源 ↗
+            </a>
+          </header>
+          {nationalSources ? (
+            <>
+              <p>
+                各资格站直通名额共 {nationalSources.directSlots} 个 · 已列入直通名单{' '}
+                {nationalSources.directTeams} 支（已去重）
+              </p>
+              <p>
+                {nationalSources.additionalSlots === null && !nationalSources.additional.length
+                  ? 'FIRST 尚未公布国赛增补名额和名单。'
+                  : `${nationalSources.additionalSlots === null ? '增补名额数待公布' : `增补名额 ${nationalSources.additionalSlots} 个`} · 已获增补资格 ${nationalSources.additional.filter(({ status }) => status === 'qualified').length} 支`}
+              </p>
+              {nationalSources.additional.length > 0 && (
+                <ul>
+                  {nationalSources.additional.map(({ id, status }) => (
+                    <li key={id} data-house={id === 8347 || undefined}>
+                      {teams.has(id) ? (
+                        <button onClick={() => pick(id)}>
+                          #{id} {teams.get(id)?.name}
+                        </button>
+                      ) : (
+                        <strong>#{id}</strong>
+                      )}
+                      <span>{status === 'qualified' ? '已确认增补' : advancementStatuses[status]}</span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </>
+          ) : (
+            <p>正在同步 FIRST 国赛晋级来源。</p>
+          )}
+        </section>
+      )}
       <section className="race-event-advancement">
         <header>
           <h3>晋级与积分</h3>
@@ -410,7 +485,7 @@ export function EventResults({ feed, teams, pick }: { feed: Feed; teams: Map<num
                 </button>
                 <span>
                   {advancementStatuses[entry.status] ?? entry.status}
-                  {entry.slot ? ' · 名额 ' + entry.slot : ''}
+                  {entry.slot ? ` · 官方顺序 ${entry.slot}` : ''}
                 </span>
               </li>
             ))}

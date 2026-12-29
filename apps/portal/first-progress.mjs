@@ -16,6 +16,68 @@ export function hasOfficialStanding(row) {
   );
 }
 
+const advancementStatuses = new Map([
+  ['FIRST', 'qualified'],
+  ['ALREADY_ADVANCING', 'already'],
+  ['INELIGIBLE', 'ineligible'],
+]);
+
+function advancementEntries(rows) {
+  return (rows ?? [])
+    .filter((r) => Number.isInteger(r.team) && r.team > 0)
+    .map((r) => ({
+      id: r.team,
+      slot: Number.isInteger(r.slot) && r.slot > 0 ? r.slot : null,
+      status: r.declined ? 'declined' : (advancementStatuses.get(r.status) ?? 'listed'),
+    }));
+}
+
+export function parseNationalSources(body) {
+  if (
+    !Array.isArray(body) ||
+    !body.every(
+      (row) =>
+        Number.isInteger(row?.slots) &&
+        row.slots >= 0 &&
+        (row.advancement === null || Array.isArray(row.advancement)),
+    )
+  )
+    throw Error('Invalid FIRST national advancement sources');
+
+  const direct = new Set();
+  const additional = new Map();
+  let directSlots = 0;
+  let additionalSlots = null;
+  for (const source of body) {
+    const rows = source.advancement ?? [];
+    const manual = rows.filter(({ criteria }) =>
+      /^(manual advancement|additional advancing)$/i.test(criteria),
+    );
+    const supplementalSource =
+      (!source.advancedFrom && !source.advancedFromRegion) ||
+      (manual.length > 0 && manual.length === rows.length);
+    if (supplementalSource) additionalSlots = (additionalSlots ?? 0) + source.slots;
+    else {
+      directSlots += source.slots;
+      for (const entry of advancementEntries(rows.filter((row) => !manual.includes(row)))) {
+        if (entry.status === 'qualified') direct.add(entry.id);
+      }
+    }
+    for (const entry of advancementEntries(supplementalSource ? rows : manual)) {
+      const previous = additional.get(entry.id);
+      if (!previous || (entry.status === 'qualified' && previous.status !== 'qualified')) {
+        additional.set(entry.id, { id: entry.id, status: entry.status });
+      }
+    }
+  }
+  return {
+    directSlots,
+    directTeams: direct.size,
+    additionalSlots,
+    additional: [...additional.values()].filter(({ id }) => !direct.has(id)),
+  };
+}
+
 export function parseAdvancement(body) {
   if (
     !body ||
@@ -24,18 +86,7 @@ export function parseAdvancement(body) {
     (body.advancement !== null && !Array.isArray(body.advancement))
   )
     throw Error('Invalid FIRST advancement');
-  const statuses = new Map([
-    ['FIRST', 'qualified'],
-    ['ALREADY_ADVANCING', 'already'],
-    ['INELIGIBLE', 'ineligible'],
-  ]);
-  const entries = (body.advancement ?? [])
-    .filter((r) => Number.isInteger(r.team) && r.team > 0)
-    .map((r) => ({
-      id: r.team,
-      slot: Number.isInteger(r.slot) && r.slot > 0 ? r.slot : null,
-      status: r.declined ? 'declined' : (statuses.get(r.status) ?? 'listed'),
-    }));
+  const entries = advancementEntries(body.advancement);
   return {
     target: body.advancesTo && body.advancesTo !== '/dev/null' ? body.advancesTo : null,
     slots: body.slots,

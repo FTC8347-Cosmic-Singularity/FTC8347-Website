@@ -387,6 +387,9 @@ export function Dossier({
   const alliance = feed.alliances?.find((a) => a.teams.includes(team.id));
   const advancement = feed.advancement?.entries.find((entry) => entry.id === team.id);
   const hasAdvancementForecast = feed.advancementForecast?.rows.some((row) => row.id === team.id);
+  const hasNationalStatus =
+    hasAdvancementForecast ||
+    feed.nationalAdvancement?.sources?.additional.some((entry) => entry.id === team.id);
   const advancementPoints = feed.eventExtras?.advancementPoints.find(
     (entry) => entry.team === team.id,
   )?.points;
@@ -401,7 +404,7 @@ export function Dossier({
       : archiveWorldRank;
   const onSite = !!(rank || rating || matches.length || feed.teams?.some((t) => t.id === team.id));
   const sections = [
-    ...(hasAdvancementForecast ? [['national', '国赛资格']] : []),
+    ...(hasNationalStatus ? [['national', '国赛资格']] : []),
     ['world', '世界排名'],
     ...(onSite
       ? [

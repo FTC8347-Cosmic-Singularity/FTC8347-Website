@@ -8,7 +8,7 @@ import { firstFeed, teamMatches } from './first.mjs';
 import { eventProfiles, projectField } from './first-rating.mjs';
 import { forecastMatch } from './first-match-model.mts';
 import { practiceStandings } from './first-practice-standings.mjs';
-import { parseAdvancement, teamProgress } from './first-progress.mjs';
+import { parseAdvancement, parseNationalSources, teamProgress } from './first-progress.mjs';
 import { openScouting } from './scouting.mjs';
 import { openPractice } from './practice.mjs';
 import { officialRank, postedQualificationDetails, publishedScoring } from './first-qualification.mjs';
@@ -195,6 +195,19 @@ test('live advancement feeds apply a prior event cutoff and update the selected 
       });
     if (path === '2026/advancement/CNQ')
       return Response.json({ advancesTo: 'CNCMP', slots: 6, advancement: [] });
+    if (path === '2026/advancement/CNCMP/source')
+      return Response.json(
+        stage
+          ? [
+              {
+                advancedFrom: null,
+                advancedFromRegion: null,
+                slots: 1,
+                advancement: [{ team: 40001, criteria: 'Manual Advancement', status: 'FIRST' }],
+              },
+            ]
+          : [],
+      );
     if (path === '2026/advancement/CNOLD')
       return Response.json({
         advancesTo: 'CNCMP',
@@ -257,20 +270,56 @@ test('live advancement feeds apply a prior event cutoff and update the selected 
   await read.refreshCatalog();
   await read.syncAdvancement({ ...prior, season: 2026 });
   await read.syncAdvancement({ ...current, season: 2026 });
+  await read.refreshNationalSources();
   const first = read('CNQ', params).advancementForecast;
   assert.equal(first.rows.find((row) => row.id === 19612).status, 'already');
   assert.equal(first.rows.find((row) => row.id === 30066).status, 'eligible');
   assert.equal(first.rows.find((row) => row.id === 8347).judging, 0);
+  assert.equal(read('CNQ', params).nationalAdvancement.sources.additionalSlots, null);
   assert.equal(read('CNQ', params).advancementForecast.updated, first.updated);
   stage++;
   t.mock.timers.setTime(Date.now() + 10000);
   await read.refreshLive();
+  await read.refreshNationalSources();
   const next = read('CNQ', params).advancementForecast;
+  assert.equal(next.slots, 6);
+  assert.equal(next.rows.find((row) => row.id === 40001).status, 'already');
+  assert.equal(next.rows.find((row) => row.id === 40001).rank, null);
+  assert.equal(read('CNQ', params).nationalAdvancement.sources.additionalSlots, 1);
   assert.equal(next.rows.find((row) => row.id === 8347).judging, 12);
   assert.equal(next.updated - first.updated, 10000);
   assert.ok(
     next.rows.find((row) => row.id === 8347).points > first.rows.find((row) => row.id === 8347).points,
   );
+});
+
+test('national sources keep manual advancement separate and count unique accepted teams', () => {
+  const points = (team) => ({ team, status: 'FIRST', criteria: 'Points' });
+  const manual = (team, fields = {}) => ({
+    team,
+    status: 'FIRST',
+    criteria: 'Manual Advancement',
+    ...fields,
+  });
+  const sources = parseNationalSources([
+    { advancedFrom: 'CNQ1', slots: 6, advancement: [points(8347)] },
+    { advancedFrom: 'CNQ2', slots: 6, advancement: [points(8347), points(12), manual(13)] },
+    {
+      advancedFrom: null,
+      slots: 5,
+      advancement: [manual(8347), manual(13), manual(14), manual(14), manual(15, { declined: true })],
+    },
+  ]);
+  assert.deepEqual(sources, {
+    directSlots: 12,
+    directTeams: 2,
+    additionalSlots: 5,
+    additional: [
+      { id: 13, status: 'qualified' },
+      { id: 14, status: 'qualified' },
+      { id: 15, status: 'declined' },
+    ],
+  });
 });
 
 test('8347 follows the official win and loss branches, including a bracket reset', () => {

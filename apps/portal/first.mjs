@@ -3,7 +3,13 @@ import { setTimeout as sleep } from 'node:timers/promises';
 import { eventProfiles, projectField } from './first-rating.mjs';
 import { forecastMatch } from './first-match-model.mts';
 import { practiceStandings } from './first-practice-standings.mjs';
-import { hasOfficialStanding, parseAdvancement, stageOf, teamProgress } from './first-progress.mjs';
+import {
+  hasOfficialStanding,
+  parseAdvancement,
+  parseNationalSources,
+  stageOf,
+  teamProgress,
+} from './first-progress.mjs';
 import { projectAdvancement, projectPlayoffs } from './first-advancement-forecast.mjs';
 import { practiceLineup } from './practice.mjs';
 import { officialRank, postedQualificationDetails, publishedScoring } from './first-qualification.mjs';
@@ -835,6 +841,49 @@ export function firstFeed(
     return queue.length;
   }
   const advancementKey = (e) => 'advancement/' + keyFor(e);
+  function nationalTarget(event, official = snapshot(advancementKey(event))?.data) {
+    if (stageOf(event) === 'national') return event.division || event.code;
+    const target = official?.target;
+    return entryEvents.has(String(event.type)) &&
+      (target === 'CNCMP' || stageOf(findEvent(event.season, target)) === 'national')
+      ? target
+      : null;
+  }
+
+  const nationalSourceKey = (season, target) => 'national-source/' + season + '/' + target;
+  async function refreshNationalSources() {
+    const targets = new Map();
+    for (const event of seasons().flatMap(ownEvents)) {
+      const target = nationalTarget(event);
+      if (!validCode(target)) continue;
+      const key = nationalSourceKey(event.season, target);
+      if (!targets.has(key)) targets.set(key, { season: event.season, target, events: [] });
+      targets.get(key).events.push(event);
+    }
+    await Promise.all(
+      [...targets].map(([key, { season, target, events }]) => {
+        const championship = findEvent(season, target);
+        const interval =
+          events.some((event) => phase(event) === 'today') ||
+          (championship && phase(championship) === 'today')
+            ? matchDayInterval
+            : championship && phase(championship) === 'finished'
+              ? 6 * hour
+              : 5 * minute;
+        if (Date.now() - (starts.get(key) ?? snapshot(key)?.updated ?? 0) < interval) return;
+        return job(key, async () => {
+          starts.set(key, Date.now());
+          const old = snapshot(key)?.data;
+          const data = parseNationalSources(await get(season + '/advancement/' + target + '/source'));
+          publish(key, data);
+          if (JSON.stringify(old) === JSON.stringify(data)) return;
+          advancementRevision++;
+          for (const event of events) notify(event);
+        });
+      }),
+    );
+  }
+
   function updatePlayoffProjections(event, packet = fromRow(readPacket.get(event.season, event.code))) {
     const key = keyFor(event);
     const official = snapshot(advancementKey(event))?.data;
@@ -872,9 +921,7 @@ export function firstFeed(
       focusTeam: team,
     });
     const nationals =
-      entryEvents.has(String(event.type)) &&
-      official?.slots > 0 &&
-      (official.target === 'CNCMP' || stageOf(findEvent(event.season, official.target)) === 'national');
+      entryEvents.has(String(event.type)) && official?.slots > 0 && nationalTarget(event, official);
     const forecast = nationals
       ? forecastEligibility(event, body, official, ratings, qualification, pointRows, catalog, playoffs)
       : undefined;
@@ -909,6 +956,12 @@ export function firstFeed(
       if (prior?.target !== official.target) continue;
       for (const { id, status } of prior.entries)
         if (status === 'qualified' || status === 'already') previouslyAdvanced.add(id);
+    }
+    if (!official.published) {
+      const sources = snapshot(nationalSourceKey(event.season, official.target))?.data;
+      for (const { id, status } of sources?.additional ?? []) {
+        if (status === 'qualified') previouslyAdvanced.add(id);
+      }
     }
     const officialStatus = new Map(official.entries.map(({ id, status }) => [id, status]));
     const eligibility = new Map(
@@ -1035,6 +1088,7 @@ export function firstFeed(
     repeat(() => refreshQualificationDetails(true), 1000);
     repeat(refreshEventExtras, 1000);
     repeat(refreshLiveAdvancements, 1000);
+    repeat(refreshNationalSources, 1000);
     repeat(async () => {
       for (const season of seasons()) await directorySync(season);
     }, 30000);
@@ -1154,6 +1208,8 @@ export function firstFeed(
     for (const t of body.teams) roster.set(t.id, t);
     const qualification = snapshot(qualificationKey(event))?.data.matches;
     const playoff = snapshot(playoffKey(event))?.data.matches;
+    const target = nationalTarget(event);
+    const national = target ? snapshot(nationalSourceKey(season, target)) : null;
     return {
       ...result,
       practice,
@@ -1168,6 +1224,7 @@ export function firstFeed(
       worldRankings: [...roster.keys()].flatMap((id) => worldRanking(season, id) ?? []),
       eventExtras: snapshot(eventExtrasKey(event))?.data,
       advancement: snapshot(advancementKey(event))?.data,
+      nationalAdvancement: target ? { target, sources: national?.data ?? null } : undefined,
       ...updatePlayoffProjections(event, packet),
       alliances: body.alliances,
       awards: body.awards,
@@ -1179,6 +1236,7 @@ export function firstFeed(
     refreshLive,
     refreshPractice,
     refreshQualificationDetails,
+    refreshNationalSources,
     refreshWorldRankings,
     refreshCatalog,
     directorySync,
