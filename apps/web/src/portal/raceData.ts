@@ -186,7 +186,14 @@ export type Feed = {
   advancementForecast?: AdvancementProjection;
   nationalAdvancement?: {
     target: string;
-    announcement?: { source: string; count: number };
+    announcement?: {
+      source: string;
+      count: number;
+      championshipSize: number;
+      teams: number[];
+      replay: string;
+      timestamp: string;
+    };
     sources: {
       directSlots: number;
       directTeams: number;

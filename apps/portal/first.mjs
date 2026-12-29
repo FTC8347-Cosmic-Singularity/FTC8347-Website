@@ -26,7 +26,19 @@ const archiveTTL = 12 * hour;
 const contest = new Set(['0', '1', '2', '3', '4', '5', '6', '7', '17', '18']);
 const entryEvents = new Set(['2', '3', '7']);
 const validCode = (value) => typeof value === 'string' && /^[a-z0-9_-]{1,48}$/i.test(value);
-const nationalAnnouncements = new Map([['2026/CNCMP', { source: '广州二现场', count: 20 }]]);
+const nationalAnnouncements = new Map([
+  [
+    '2026/CNCMP',
+    {
+      source: '广州二组委会公告',
+      count: 20,
+      championshipSize: 80,
+      teams: [34088],
+      replay: 'https://v.douyu.com/show/yVY8WwGdDA8WLOz9',
+      timestamp: '51:57',
+    },
+  ],
+]);
 const zones = new Map();
 
 function today(zone = 'Asia/Shanghai') {

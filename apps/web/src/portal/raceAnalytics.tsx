@@ -272,28 +272,33 @@ export function NationalQualification({ feed, team, id }: { feed: Feed; team: nu
   const sources = feed.nationalAdvancement?.sources;
   const announcement = feed.nationalAdvancement?.announcement;
   const additional = sources?.additional.find((entry) => entry.id === team);
-  if ((!forecast || !row) && !additional) return null;
+  const announced = !additional && announcement?.teams?.includes(team);
+  if ((!forecast || !row) && !additional && !announced) return null;
   const actual = feed.advancement?.entries.find((entry) => entry.id === team);
   const actualLabel =
     actual?.status === 'qualified'
       ? '本站直通' + (actual.slot ? ` · 官方积分表第 ${actual.slot} 名` : '')
       : additional?.status === 'qualified'
         ? '已获国赛增补资格'
-        : actual
-          ? (advancementStatuses[actual.status] ?? actual.status)
-          : row?.status === 'already'
-            ? '已从前站晋级'
-            : row?.status === 'ineligible'
-              ? '本站无晋级资格'
-              : feed.advancement?.entries.length
-                ? '未列入本站直通名单'
-                : '名单待公布';
+        : announced
+          ? '已获国赛增补资格 · 组委会现场公告'
+          : actual
+            ? (advancementStatuses[actual.status] ?? actual.status)
+            : row?.status === 'already'
+              ? '已从前站晋级'
+              : row?.status === 'ineligible'
+                ? '本站无晋级资格'
+                : feed.advancement?.entries.length
+                  ? '未列入本站直通名单'
+                  : '名单待公布';
   if (!forecast || !row) {
     return (
       <section className="race-team-section race-national" id={id}>
         <h3>国赛增补</h3>
         <p>
-          {additional?.status === 'qualified' ? actualLabel : advancementStatuses[additional?.status ?? '']}
+          {additional?.status === 'qualified' || announced
+            ? actualLabel
+            : advancementStatuses[additional?.status ?? '']}
         </p>
       </section>
     );
@@ -333,13 +338,13 @@ export function NationalQualification({ feed, team, id }: { feed: Feed; team: nu
           {!!row.pointsToCut && <span>最有利赛果下，再得 {row.pointsToCut} 分可稳过当前直通线</span>}
         </div>
       )}
-      {actual?.status !== 'qualified' && additional?.status !== 'qualified' && (
+      {actual?.status !== 'qualified' && additional?.status !== 'qualified' && !announced && (
         <p>
           国赛增补 ·{' '}
           {additional
             ? advancementStatuses[additional.status]
             : announcement
-              ? `${announcement.source}公布 ${announcement.count} 支，该队资格待核对`
+              ? `组委会公布 ${announcement.count} 个增补名额，该队资格待核对`
               : !sources
                 ? '来源同步中'
                 : sources.additionalSlots === null && !sources.additional.length
@@ -378,6 +383,15 @@ export function EventResults({ feed, teams, pick }: { feed: Feed; teams: Map<num
   const forecast = feed.advancementForecast;
   const national = feed.nationalAdvancement;
   const nationalSources = national?.sources;
+  const announcement = national?.announcement;
+  const apiAdditional = nationalSources?.additional ?? [];
+  const additionalTeams = [
+    ...(announcement?.teams ?? [])
+      .filter((id) => !apiAdditional.some((entry) => entry.id === id))
+      .map((id) => ({ id, status: 'qualified', onsite: true })),
+    ...apiAdditional.map((entry) => ({ ...entry, onsite: false })),
+  ];
+  const confirmedAdditional = additionalTeams.filter((entry) => entry.status === 'qualified').length;
   const showForecast = forecast && !forecast.officialPoints && !feed.advancement?.entries.length;
   const predicted = forecast?.rows.filter((row) => row.rank != null) ?? [];
   const advancementLink =
@@ -454,45 +468,58 @@ export function EventResults({ feed, teams, pick }: { feed: Feed; teams: Map<num
               FIRST 国赛晋级来源 ↗
             </a>
           </header>
-          {national.announcement && (
-            <p>
-              <strong>
-                {national.announcement.source}已公布 {national.announcement.count} 支增补队伍
-              </strong>
-            </p>
-          )}
-          {nationalSources ? (
+          {announcement && (
             <>
               <p>
-                各资格站直通名额共 {nationalSources.directSlots} 个 · 已列入直通名单{' '}
-                {nationalSources.directTeams} 支（已去重）
+                <strong>
+                  国赛共 {announcement.championshipSize} 支 · 增补 {announcement.count} 个名额
+                </strong>
               </p>
               <p>
-                {nationalSources.additionalSlots === null && !nationalSources.additional.length
-                  ? national.announcement
-                    ? '队号待补录，FIRST 接口暂未同步该批名单。'
-                    : 'FIRST 接口暂无国赛增补记录。'
-                  : `${nationalSources.additionalSlots === null ? '增补名额数待公布' : `增补名额 ${nationalSources.additionalSlots} 个`} · 已获增补资格 ${nationalSources.additional.filter(({ status }) => status === 'qualified').length} 支`}
+                已核实 {confirmedAdditional} 支。
+                {confirmedAdditional < announcement.count && '现场公告称其余队伍名单下周公布。'}{' '}
+                <a href={announcement.replay} target="_blank" rel="noreferrer">
+                  {announcement.source} · 回放 {announcement.timestamp} ↗
+                </a>
               </p>
-              {nationalSources.additional.length > 0 && (
-                <ul>
-                  {nationalSources.additional.map(({ id, status }) => (
-                    <li key={id} data-house={id === 8347 || undefined}>
-                      {teams.has(id) ? (
-                        <button onClick={() => pick(id)}>
-                          #{id} {teams.get(id)?.name}
-                        </button>
-                      ) : (
-                        <strong>#{id}</strong>
-                      )}
-                      <span>{status === 'qualified' ? '已确认增补' : advancementStatuses[status]}</span>
-                    </li>
-                  ))}
-                </ul>
-              )}
             </>
-          ) : (
-            <p>正在同步 FIRST 国赛晋级来源。</p>
+          )}
+          {nationalSources && (
+            <p>
+              各资格站直通名额共 {nationalSources.directSlots} 个 · 已列入直通名单{' '}
+              {nationalSources.directTeams} 支（已去重）
+            </p>
+          )}
+          {!announcement && (
+            <p>
+              {!nationalSources
+                ? '正在同步 FIRST 国赛晋级来源。'
+                : nationalSources.additionalSlots === null && !additionalTeams.length
+                  ? 'FIRST 接口暂无国赛增补记录。'
+                  : `${nationalSources.additionalSlots === null ? '增补名额数待公布' : `增补名额 ${nationalSources.additionalSlots} 个`} · 已获增补资格 ${confirmedAdditional} 支`}
+            </p>
+          )}
+          {additionalTeams.length > 0 && (
+            <ul>
+              {additionalTeams.map(({ id, status, onsite }) => (
+                <li key={id} data-house={id === 8347 || undefined}>
+                  {teams.has(id) ? (
+                    <button onClick={() => pick(id)}>
+                      #{id} {teams.get(id)?.name}
+                    </button>
+                  ) : (
+                    <strong>#{id}</strong>
+                  )}
+                  <span>
+                    {onsite
+                      ? '组委会现场确认'
+                      : status === 'qualified'
+                        ? '已确认增补'
+                        : advancementStatuses[status]}
+                  </span>
+                </li>
+              ))}
+            </ul>
           )}
         </section>
       )}

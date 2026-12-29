@@ -389,6 +389,7 @@ export function Dossier({
   const hasAdvancementForecast = feed.advancementForecast?.rows.some((row) => row.id === team.id);
   const hasNationalStatus =
     hasAdvancementForecast ||
+    feed.nationalAdvancement?.announcement?.teams?.includes(team.id) ||
     feed.nationalAdvancement?.sources?.additional.some((entry) => entry.id === team.id);
   const advancementPoints = feed.eventExtras?.advancementPoints.find(
     (entry) => entry.team === team.id,
