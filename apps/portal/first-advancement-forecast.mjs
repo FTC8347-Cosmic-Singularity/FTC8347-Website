@@ -400,15 +400,19 @@ export function projectAdvancement({
   let rank = 0;
   let previous;
   let position = 0;
+  let scoreRank = 0;
+  let previousScore;
   return {
     slots,
     officialPoints,
-    rows: sorted.map(({ stats, ...row }) => {
-      if (!canAdvance(row.status)) return { ...row, rank: null };
+    rows: sorted.map(({ stats, ...row }, index) => {
+      if (!previousScore || compare({ ...row, stats }, previousScore)) scoreRank = index + 1;
+      previousScore = { ...row, stats };
+      if (!canAdvance(row.status)) return { ...row, scoreRank, rank: null };
       position++;
       if (!previous || compare({ ...row, stats }, previous)) rank = position;
       previous = { ...row, stats };
-      return { ...row, rank };
+      return { ...row, scoreRank, rank };
     }),
   };
 }

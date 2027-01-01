@@ -142,6 +142,7 @@ export type AdvancementProjection = {
     id: number;
     status: 'eligible' | 'unknown' | 'already' | 'ineligible' | 'declined';
     rank: number | null;
+    scoreRank: number;
     best: number | null;
     worst: number | null;
     directChance: [number, number] | null;

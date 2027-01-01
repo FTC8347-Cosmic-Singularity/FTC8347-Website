@@ -167,6 +167,9 @@ test('national forecasts apply FIRST qualification points, skips, bracket update
     ],
   });
   assert.equal(find(afterAward, 40001).judging, 60);
+  assert.ok(find(afterAward, 40001).points >= 60);
+  assert.ok(find(afterAward, 19612).scoreRank > 0);
+  assert.equal(find(afterAward, 19612).rank, null);
   assert.equal(find(afterAward, 40001).best, 1);
   assert.ok(find(afterAward).best > find(live).best);
   const judgesChoice = predict({ matches, awards: [{ id: 8347, name: "Judges' Choice Award", place: 1 }] });

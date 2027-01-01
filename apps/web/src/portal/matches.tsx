@@ -39,7 +39,7 @@ import { TeamProgress } from './raceProgress';
 import { MatchSimulation } from './raceSimulation';
 import { Practice } from './racePractice';
 import { RankPoints } from './raceQualification';
-import { Analytics, EventResults } from './raceAnalytics';
+import { AdvancementPointsBoard, Analytics, EventResults } from './raceAnalytics';
 import './matches.css';
 import './raceMaterial.css';
 
@@ -419,9 +419,12 @@ function Ratings({
   filter: string;
   setFilter: (text: string) => void;
 }) {
-  const [sort, order] = useState(ranks.size ? 'official' : 'model');
+  const [selectedSort, order] = useState(ranks.size ? 'official' : 'model');
   const [expanded, expand] = useState<number>();
   const hasResults = hasQualificationResults(feed);
+  const showPrediction =
+    feed.phase !== 'finished' && (!hasResults || feed.all?.some((match) => match.qual && !match.score));
+  const sort = selectedSort === 'model' && !showPrediction ? 'official' : selectedSort;
   const metrics = useMemo(() => new Map(feed.metrics?.map((row) => [row.id, row])), [feed.metrics]);
   const worldRanks = useMemo(
     () => new Map(feed.worldRankings?.map((row) => [row.id, row])),
@@ -448,22 +451,14 @@ function Ratings({
         break;
       case 'rp':
         order =
-          (ranks.get(b.id)?.averageRP ?? -Infinity) - (ranks.get(a.id)?.averageRP ?? -Infinity) || official;
+          (ranks.get(b.id)?.averageRP ?? ratings.get(b.id)?.rankingPoints?.average ?? -Infinity) -
+            (ranks.get(a.id)?.averageRP ?? ratings.get(a.id)?.rankingPoints?.average ?? -Infinity) ||
+          official;
         break;
       case 'total-rp':
-        order = (ranks.get(b.id)?.totalRP ?? -Infinity) - (ranks.get(a.id)?.totalRP ?? -Infinity) || official;
-        break;
-      case 'projected-rp':
         order =
-          (ratings.get(b.id)?.rankingPoints?.average ?? -Infinity) -
-            (ratings.get(a.id)?.rankingPoints?.average ?? -Infinity) ||
-          (ratings.get(a.id)?.rank ?? Infinity) - (ratings.get(b.id)?.rank ?? Infinity);
-        break;
-      case 'projected-total-rp':
-        order =
-          (ratings.get(b.id)?.rankingPoints?.total ?? -Infinity) -
-            (ratings.get(a.id)?.rankingPoints?.total ?? -Infinity) ||
-          (ratings.get(a.id)?.rank ?? Infinity) - (ratings.get(b.id)?.rank ?? Infinity);
+          (ranks.get(b.id)?.totalRP ?? ratings.get(b.id)?.rankingPoints?.total ?? -Infinity) -
+            (ranks.get(a.id)?.totalRP ?? ratings.get(a.id)?.rankingPoints?.total ?? -Infinity) || official;
         break;
       case 'opr':
         order = (metrics.get(b.id)?.opr ?? -Infinity) - (metrics.get(a.id)?.opr ?? -Infinity);
@@ -476,10 +471,10 @@ function Ratings({
     return order || a.id - b.id;
   });
   return (
-    <section className="race-view">
+    <section className="race-view" aria-labelledby="race-qualification-standings">
       <div className="race-section-title">
-        <h2>排名与预测</h2>
-        {teams.size > 0 && (
+        <h2 id="race-qualification-standings">资格赛排名与 RP</h2>
+        {showPrediction && teams.size > 0 && (
           <span>
             {teams.size} 支参赛队中，{[...ratings.values()].filter((r) => r.index != null).length}{' '}
             支有模型预测
@@ -505,36 +500,27 @@ function Ratings({
         />
         <select aria-label="排名排序" value={sort} onChange={(e) => order(e.target.value)}>
           <option value="official">官方资格赛名次</option>
-          <option value="rp">实际场均 RP</option>
-          <option value="total-rp">实际累计 RP</option>
-          <option value="projected-rp">预计完赛场均 RP</option>
-          <option value="projected-total-rp">预计完赛累计 RP</option>
+          <option value="rp">场均 RP</option>
+          <option value="total-rp">累计 RP</option>
           <option value="opr">OPR</option>
           <option value="world">赛季世界排名</option>
-          <option value="model">{predictionLabel}</option>
+          {showPrediction && <option value="model">{predictionLabel}</option>}
         </select>
       </div>
-      <div className="race-ranking" role="table" aria-label="官方资格赛名次与模型预估">
+      <div className="race-ranking" role="table" aria-label="资格赛名次与 RP">
         <div role="row" className="race-ranking-head">
           <span role="columnheader">队伍</span>
-          <span role="columnheader" aria-sort={sort === 'official' ? 'ascending' : undefined}>
-            官方资格赛名次
-          </span>
-          <span role="columnheader" aria-sort={sort === 'model' ? 'ascending' : undefined}>
-            {predictionLabel}
+          <span
+            role="columnheader"
+            aria-sort={['official', 'model'].includes(sort) ? 'ascending' : undefined}
+          >
+            资格赛名次 {showPrediction && <small>当前 / 预计完赛</small>}
           </span>
           <span role="columnheader" aria-sort={sort === 'world' ? 'ascending' : undefined}>
             世界排名 <small>FTCScout</small>
           </span>
-          <span
-            role="columnheader"
-            aria-sort={
-              ['rp', 'total-rp', 'projected-rp', 'projected-total-rp'].includes(sort)
-                ? 'descending'
-                : undefined
-            }
-          >
-            场均 RP <small>实际 / 预计完赛</small>
+          <span role="columnheader" aria-sort={['rp', 'total-rp'].includes(sort) ? 'descending' : undefined}>
+            RP <small>{showPrediction ? '当前 / 预计完赛' : '场均 / 累计'}</small>
           </span>
           <span role="columnheader">胜–负–平</span>
           <span role="columnheader" aria-sort={sort === 'opr' ? 'descending' : undefined}>
@@ -547,7 +533,7 @@ function Ratings({
           const r = ratings.get(t.id);
           const rank = ranks.get(t.id);
           const official = rank?.rank;
-          const predicted = r?.rank;
+          const predicted = showPrediction ? r?.rank : null;
           const world = worldRanks.get(t.id);
           return (
             <Fragment key={t.id}>
@@ -573,7 +559,7 @@ function Ratings({
                   className="race-rank-cell race-rank-official"
                   data-leading={official === 1 || undefined}
                 >
-                  <span className="race-mobile-label">官方资格赛</span>
+                  <span className="race-mobile-label">资格赛名次</span>
                   {official == null ? (
                     <span>待公布</span>
                   ) : (
@@ -582,21 +568,7 @@ function Ratings({
                       <span className="race-rank-unit"> 名</span>
                     </b>
                   )}
-                </span>
-                <span
-                  role="cell"
-                  className="race-rank-cell race-rank-model"
-                  data-leading={predicted === 1 || undefined}
-                >
-                  <span className="race-mobile-label">{hasResults ? '模型预估' : '赛前预测'}</span>
-                  {predicted == null ? (
-                    <span>样本不足</span>
-                  ) : (
-                    <b>
-                      {predicted}
-                      <span className="race-rank-unit"> 名</span>
-                    </b>
-                  )}
+                  {predicted != null && <small className="race-rank-estimate">预计第 {predicted} 名</small>}
                 </span>
                 <span role="cell" className="race-rank-world">
                   <span className="race-mobile-label">世界排名</span>
@@ -605,7 +577,7 @@ function Ratings({
                 <span role="cell" className="race-rp-cell">
                   <span className="race-mobile-label">场均 RP</span>
                   <RankPoints rank={rank} />
-                  {r?.rankingPoints?.estimated && (
+                  {showPrediction && r?.rankingPoints?.estimated && (
                     <small>
                       预计 <strong>{r.rankingPoints.average.toFixed(2)}</strong> · 累计{' '}
                       {r.rankingPoints.total.toFixed(1)}
@@ -655,7 +627,7 @@ function Ratings({
               </div>
               {expanded === t.id && (
                 <div role="row" className="race-qualification-row">
-                  <div role="cell" aria-colspan={9} id={'rank-team-' + t.id}>
+                  <div role="cell" aria-colspan={8} id={'rank-team-' + t.id}>
                     <Dossier
                       team={t}
                       feed={feed}
@@ -1065,6 +1037,13 @@ function Race({
     big || ['schedule', 'practice', 'ratings', 'alliances', 'analytics'].includes(mode) ? (
       <FollowTeams teams={teamMap} selected={followed} change={saveHighlights} />
     ) : null;
+  const pointsFirst = mode === 'ratings' && query.get('board') === 'advancement';
+  const pointsBoard = mode === 'ratings' && (
+    <AdvancementPointsBoard feed={feed} teams={teamMap} pick={choose} followed={highlights} />
+  );
+  useEffect(() => {
+    if (pointsFirst) document.getElementById('race-advancement-board')?.scrollIntoView({ block: 'start' });
+  }, [pointsFirst]);
   return (
     <div
       data-race-page={mode}
@@ -1439,7 +1418,12 @@ function Race({
                       fallback={() => update({ view: 'teams', team: null, q: null })}
                       retry={retry}
                     />
-                    <EventResults feed={feed} teams={teamMap} pick={choose} />
+                    <EventResults
+                      feed={feed}
+                      teams={teamMap}
+                      pick={choose}
+                      openPoints={() => update({ view: 'ratings', board: 'advancement' })}
+                    />
                   </div>
                 </>
               )}
@@ -1470,22 +1454,30 @@ function Race({
                 />
               )}
               {mode === 'ratings' && (
-                <Ratings
-                  feed={feed}
-                  teams={teamMap}
-                  ranks={ranks}
-                  ratings={ratings}
-                  pick={choose}
-                  pinned={pinned}
-                  toggle={compare}
-                  selected={id}
-                  highlights={highlights}
-                  scout={scoutMatch}
-                  simulate={simulateMatch}
-                  scoutRows={scout.rows}
-                  filter={rankFilter}
-                  setFilter={filterRanks}
-                />
+                <>
+                  <nav className="race-controls race-standings-links" aria-label="排名页面内导航">
+                    <a href="#race-qualification-standings">资格赛排名与 RP</a>
+                    <a href="#race-advancement-board">晋级积分榜与预测</a>
+                  </nav>
+                  {pointsFirst && pointsBoard}
+                  <Ratings
+                    feed={feed}
+                    teams={teamMap}
+                    ranks={ranks}
+                    ratings={ratings}
+                    pick={choose}
+                    pinned={pinned}
+                    toggle={compare}
+                    selected={id}
+                    highlights={highlights}
+                    scout={scoutMatch}
+                    simulate={simulateMatch}
+                    scoutRows={scout.rows}
+                    filter={rankFilter}
+                    setFilter={filterRanks}
+                  />
+                  {!pointsFirst && pointsBoard}
+                </>
               )}
               {mode === 'alliances' && (
                 <PlayoffAlliances

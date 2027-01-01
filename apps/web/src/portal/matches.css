@@ -870,7 +870,7 @@
 .race-ranking :is(.race-ranking-head, .race-ranking-row) {
   display: grid;
   grid-template-columns:
-    minmax(0, 1.7fr) minmax(82px, 0.9fr) minmax(82px, 0.9fr) minmax(72px, 0.65fr) minmax(62px, 0.7fr)
+    minmax(0, 1.7fr) minmax(106px, 0.95fr) minmax(72px, 0.65fr) minmax(104px, 1fr)
     minmax(66px, 0.8fr) minmax(64px, 0.7fr) minmax(49px, 0.55fr) minmax(68px, 0.75fr);
   padding: 5px 8px;
   gap: 8px;
@@ -898,6 +898,17 @@
 .race-rp-cell > b {
   font-size: 1.2rem;
   color: #fbd7a6;
+}
+.race-rank-estimate {
+  display: block;
+  color: #a4cbff;
+}
+.race-standings-links {
+  margin: 12px 0;
+}
+#race-qualification-standings,
+#race-advancement-board {
+  scroll-margin-top: 80px;
 }
 .race-ranking :is(.race-rp-cell, .race-wlt-cell) small,
 .race-qualification-detail table small {

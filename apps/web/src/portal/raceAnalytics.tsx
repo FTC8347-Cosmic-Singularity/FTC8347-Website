@@ -377,12 +377,185 @@ export function NationalQualification({ feed, team, id }: { feed: Feed; team: nu
   );
 }
 
-export function EventResults({ feed, teams, pick }: { feed: Feed; teams: Map<number, Team>; pick: Pick }) {
-  const points = [...(feed.eventExtras?.advancementPoints ?? [])];
+export function AdvancementPointsBoard({
+  feed,
+  teams,
+  pick,
+  followed,
+}: {
+  feed: Feed;
+  teams: Map<number, Team>;
+  pick: Pick;
+  followed: ReadonlySet<number>;
+}) {
+  const [query, search] = useState('');
+  const [sort, order] = useState('total');
+  const forecast = feed.advancementForecast;
+  const published =
+    feed.eventExtras?.advancementPoints.filter(
+      ({ points }) => points.length >= 5 && points.slice(0, 5).every(Number.isFinite),
+    ) ?? [];
+  const official = new Map(published.map(({ team, points }, index) => [team, { points, rank: index + 1 }]));
+  const predicted = new Map(forecast?.rows.map((row) => [row.id, row]));
+  const entries = new Map(feed.advancement?.entries.map(({ id, status }) => [id, status]));
+  const ids = new Set([...official.keys(), ...predicted.keys()]);
+  const rows = [...ids]
+    .map((id) => {
+      const actual = official.get(id);
+      const model = predicted.get(id);
+      const qualification = actual?.points[4] ?? model?.qualification ?? 0;
+      const selection = actual?.points[3] ?? model?.selection ?? 0;
+      const playoff = actual?.points[2] ?? model?.playoff ?? 0;
+      const judging = actual?.points[1] ?? model?.judging ?? 0;
+      return {
+        id,
+        model,
+        officialRank: actual?.rank,
+        status: entries.get(id) ?? model?.status,
+        qualification,
+        selection,
+        playoff,
+        judging,
+        total: actual?.points[0] ?? qualification + selection + playoff + judging,
+      };
+    })
+    .sort((a, b) => b.total - a.total || (a.officialRank ?? Infinity) - (b.officialRank ?? Infinity));
+  const rank = new Map<number, number>();
+  let position = 0;
+  for (const [index, row] of rows.entries()) {
+    if (row.total !== rows[index - 1]?.total) position = index + 1;
+    rank.set(row.id, row.officialRank ?? position);
+  }
+  const needle = query.trim().replace(/^#/, '').toLowerCase();
+  const visible = rows.filter(({ id }) =>
+    `${id} ${teams.get(id)?.name ?? ''}`.toLowerCase().includes(needle),
+  );
+  const showPrediction = Boolean(forecast && !forecast.officialPoints);
+  const slots = forecast?.slots ?? feed.advancement?.slots;
+  if (sort === 'forecast' && showPrediction)
+    visible.sort((a, b) => (a.model?.scoreRank ?? Infinity) - (b.model?.scoreRank ?? Infinity));
+  if (sort === 'judging') visible.sort((a, b) => b.judging - a.judging);
+  if (sort === 'direct') visible.sort((a, b) => (a.model?.rank ?? Infinity) - (b.model?.rank ?? Infinity));
+  const source = `https://ftc-events.firstinspires.org/${feed.season}/${feed.event?.code}/advancementpoints`;
+  return (
+    <section
+      className="race-view race-analytics race-advancement-board"
+      aria-labelledby="race-advancement-board"
+    >
+      <div className="race-section-title">
+        <h2 id="race-advancement-board">晋级积分榜</h2>
+        {Boolean(slots) && <span>本站 {slots} 个直通名额</span>}
+      </div>
+      <p>总分由资格赛名次、联盟选择、淘汰赛和评审奖项组成。Inspire Award（启发奖）第 1 名计 60 分。</p>
+      {showPrediction && (
+        <p>已计入分显示当前可确定的分项。预计完赛分模拟剩余淘汰赛，评审分采用已公布奖项。</p>
+      )}
+      {forecast?.eligibilityPending && <p>部分队伍的往站晋级资格仍待确认。</p>}
+      {rows.length > 0 ? (
+        <>
+          <div className="race-controls">
+            <input
+              type="search"
+              aria-label="筛选晋级积分队伍"
+              placeholder="筛选队号或队名"
+              value={query}
+              onChange={(event) => search(event.target.value)}
+            />
+            <select
+              aria-label="晋级积分排序"
+              value={sort === 'forecast' && !showPrediction ? 'total' : sort}
+              onChange={(event) => order(event.target.value)}
+            >
+              <option value="total">当前晋级总分</option>
+              {showPrediction && <option value="forecast">预计完赛总分</option>}
+              <option value="judging">评审奖项积分</option>
+              {forecast && <option value="direct">直通顺位</option>}
+            </select>
+            <a href={source} target="_blank" rel="noreferrer">
+              FIRST 官方晋级积分 ↗
+            </a>
+          </div>
+          <div className="race-data-scroll" role="region" aria-label="按队查看晋级积分" tabIndex={0}>
+            <table className="race-data-table race-national-table" aria-label="晋级积分榜">
+              <thead>
+                <tr>
+                  <th scope="col">积分排名</th>
+                  <th scope="col">队伍</th>
+                  <th scope="col">{showPrediction ? '已计入分' : '官方总分'}</th>
+                  {showPrediction && <th scope="col">预计完赛</th>}
+                  <th scope="col">评审奖项</th>
+                  <th scope="col">淘汰赛</th>
+                  <th scope="col">联盟选择</th>
+                  <th scope="col">资格赛名次分</th>
+                  <th scope="col">直通顺位 / 状态</th>
+                </tr>
+              </thead>
+              <tbody>
+                {visible.map((row) => (
+                  <tr key={row.id} data-followed={followed.has(row.id) || undefined}>
+                    <td>{number(rank.get(row.id))}</td>
+                    <th scope="row">
+                      <button onClick={() => pick(row.id)}>
+                        #{row.id} {teams.get(row.id)?.name}
+                      </button>
+                    </th>
+                    <td>
+                      <strong>{number(row.total)}</strong>
+                    </td>
+                    {showPrediction && (
+                      <td>
+                        {row.model ? (
+                          <>
+                            <strong>{row.model.points.toFixed(1)} 分</strong>
+                            <small>预计第 {number(row.model.scoreRank)} 名</small>
+                          </>
+                        ) : (
+                          '—'
+                        )}
+                      </td>
+                    )}
+                    <td>{number(row.judging)}</td>
+                    <td>{number(row.playoff)}</td>
+                    <td>{number(row.selection)}</td>
+                    <td>{number(row.qualification)}</td>
+                    <td data-active={row.status === 'qualified' || undefined}>
+                      {row.model?.rank != null && <strong>第 {row.model.rank} 名</strong>}
+                      {row.status && advancementStatuses[row.status] && (
+                        <small>{advancementStatuses[row.status]}</small>
+                      )}
+                      {showPrediction && row.model?.directChance && (
+                        <small>直通 {directChanceLabel(row.model.directChance)}</small>
+                      )}
+                      {row.model?.rank == null && (!row.status || !advancementStatuses[row.status]) && '—'}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          {!visible.length && <p>没有匹配的队伍。</p>}
+        </>
+      ) : (
+        <p>FIRST 尚未发布本站晋级积分。联盟名单公布后，可按剩余淘汰赛预测总分和直通顺位。</p>
+      )}
+    </section>
+  );
+}
+
+export function EventResults({
+  feed,
+  teams,
+  pick,
+  openPoints,
+}: {
+  feed: Feed;
+  teams: Map<number, Team>;
+  pick: Pick;
+  openPoints: () => void;
+}) {
   const sources = feed.eventExtras?.sources ?? [];
   const league = feed.eventExtras?.leagueRanks ?? [];
   const season = feed.season;
-  const forecast = feed.advancementForecast;
   const national = feed.nationalAdvancement;
   const nationalSources = national?.sources;
   const announcement = national?.announcement;
@@ -399,8 +572,6 @@ export function EventResults({ feed, teams, pick }: { feed: Feed; teams: Map<num
       .map(([id, status]) => ({ id, status, location: null })),
   ];
   const confirmedAdditional = additionalTeams.filter((entry) => entry.status === 'qualified').length;
-  const showForecast = forecast && !forecast.officialPoints && !feed.advancement?.entries.length;
-  const predicted = forecast?.rows.filter((row) => row.rank != null) ?? [];
   const advancementLink =
     'https://ftc-events.firstinspires.org/' + season + '/' + feed.event?.code + '/advancement';
   return (
@@ -425,44 +596,7 @@ export function EventResults({ feed, teams, pick }: { feed: Feed; teams: Map<num
           <p>FIRST 尚未发布本站奖项。</p>
         )}
       </section>
-      {forecast && predicted.length > 0 && (
-        <section className="race-event-advancement" aria-labelledby="race-national-results">
-          <header>
-            <h3 id="race-national-results">
-              {forecast.officialPoints ? '国赛资格积分顺位' : '国赛资格预测'}
-            </h3>
-            <span>本站 {forecast.slots} 个直通名额</span>
-          </header>
-          {showForecast && <p>按模拟平均积分排列。直通机会按剩余淘汰赛和已公布奖项计算。</p>}
-          {forecast.eligibilityPending && <p>部分往站晋级名单仍待同步。</p>}
-          <div className="race-data-scroll" role="region" aria-label="国赛资格顺位表" tabIndex={0}>
-            <table className="race-data-table race-national-table">
-              <thead>
-                <tr>
-                  <th scope="col">顺位</th>
-                  <th scope="col">队伍</th>
-                  <th scope="col">{forecast.officialPoints ? '积分' : '预计积分'}</th>
-                  {showForecast && <th scope="col">直通机会</th>}
-                </tr>
-              </thead>
-              <tbody>
-                {predicted.map((row) => (
-                  <tr key={row.id} data-house={row.id === 8347 || undefined}>
-                    <td>{row.rank}</td>
-                    <th scope="row">
-                      <button onClick={() => pick(row.id)}>
-                        #{row.id} {teams.get(row.id)?.name}
-                      </button>
-                    </th>
-                    <td>{forecast.officialPoints ? number(row.points) : row.points.toFixed(1)}</td>
-                    {showForecast && <td>{row.directChance ? directChanceLabel(row.directChance) : '—'}</td>}
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </section>
-      )}
+      <button onClick={openPoints}>查看晋级积分榜与预测 ↗</button>
       {national && (
         <section className="race-event-advancement" aria-labelledby="race-national-additional">
           <header>
@@ -552,39 +686,9 @@ export function EventResults({ feed, teams, pick }: { feed: Feed; teams: Map<num
             ))}
           </ul>
         )}
-        {points.length > 0 && (
-          <details>
-            <summary>按队查看晋级积分</summary>
-            <div className="race-data-scroll" role="region" aria-label="晋级积分表" tabIndex={0}>
-              <table className="race-data-table">
-                <thead>
-                  <tr>
-                    {['队伍', ...advancementPointLabels].map((name) => (
-                      <th key={name} scope="col">
-                        {name}
-                      </th>
-                    ))}
-                  </tr>
-                </thead>
-                <tbody>
-                  {points.map((row) => (
-                    <tr key={row.team}>
-                      <th scope="row">
-                        <button onClick={() => pick(row.team)}>
-                          #{row.team} {teams.get(row.team)?.name}
-                        </button>
-                      </th>
-                      {row.points.slice(0, 5).map((point, i) => (
-                        <td key={i}>{number(point)}</td>
-                      ))}
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </details>
+        {!feed.advancement?.entries.length && !feed.eventExtras?.advancementPoints.length && (
+          <p>FIRST 尚未提供本站晋级数据。</p>
         )}
-        {!feed.advancement?.entries.length && !points.length && <p>FIRST 尚未提供本站晋级数据。</p>}
         {!!sources.length && (
           <details>
             <summary>参赛队的晋级来源</summary>
