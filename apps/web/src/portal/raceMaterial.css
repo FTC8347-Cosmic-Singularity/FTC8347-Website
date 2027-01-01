@@ -210,13 +210,6 @@
     opacity: 1;
   }
 }
-.race-rating-views {
-  width: fit-content;
-  margin-block-end: 12px;
-}
-.race-rating-views button {
-  white-space: nowrap;
-}
 .race-workspace .race-follow {
   flex: 1 1 auto;
   align-items: center;
@@ -576,13 +569,6 @@
 }
 .race-analytics .race-data-table th:first-child {
   min-width: 10rem;
-}
-.race-advancement-board .race-national-table th:first-child {
-  min-width: 5rem;
-}
-.race-advancement-board .race-national-table small {
-  display: block;
-  color: var(--race-muted);
 }
 .race-analytics .race-data-table .race-table-team b {
   white-space: nowrap;

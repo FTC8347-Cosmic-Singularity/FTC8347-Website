@@ -1,6 +1,7 @@
-import { useMemo, useState } from 'react';
-import { ArrowDownUp } from 'lucide-react';
+import { Fragment, useMemo, useState } from 'react';
+import { ArrowUpRight } from 'lucide-react';
 import { number, type AllianceRating, type Feed, type Match, type Team } from './raceData';
+import { StandingsControls, StandingsHelp, StandingsTeam } from './raceStandingsUi';
 
 type Pick = (id: number) => void;
 const columns = [
@@ -46,6 +47,7 @@ export function Analytics({
   filter: (next: string) => void;
 }) {
   const [sort, order] = useState<Metric>('opr');
+  const [expanded, expand] = useState<number>();
   const active = columns.filter(([key]) => feed.metrics?.some((m) => m[key] != null));
   const rows = useMemo(() => {
     const search = query.trim().toLowerCase().replace(/^#/, '');
@@ -61,36 +63,24 @@ export function Analytics({
       });
   }, [feed.metrics, query, sort, teams]);
   return (
-    <section className="race-view race-analytics">
-      <div className="race-section-title">
-        <h2>OPR 与联盟表现</h2>
-      </div>
-      <div className="race-controls">
-        <label>
-          查找队伍{' '}
-          <input
-            type="search"
-            value={query}
-            placeholder="队号或队名"
-            onChange={(e) => filter(e.target.value)}
-          />
-        </label>
-        {active.length > 0 && (
-          <label>
-            <ArrowDownUp size={18} aria-hidden /> 排序{' '}
-            <select value={sort} onChange={(e) => order(e.target.value as Metric)}>
-              {active.map(([key, label]) => (
-                <option key={key} value={key}>
-                  {label}
-                </option>
-              ))}
-            </select>
-          </label>
-        )}
-      </div>
+    <section className="race-view standings-panel standings-opr" aria-label="OPR 与联盟表现">
+      <StandingsControls
+        query={query}
+        filter={filter}
+        sort={sort}
+        order={(key) => order(key as Metric)}
+        options={active}
+      >
+        <StandingsHelp>
+          <p>OPR 估算得分贡献，DPR 估算对手得分，CCWM 是两者之差。少量比赛或固定搭档会增加误差。</p>
+        </StandingsHelp>
+      </StandingsControls>
       {rows.length > 0 ? (
         <div className="race-data-scroll" role="region" aria-label="OPR 统计表" tabIndex={0}>
-          <table className="race-data-table">
+          <table
+            className="race-data-table"
+            data-extra-sort={!['opr', 'dpr', 'ccwm'].includes(sort) || undefined}
+          >
             <thead>
               <tr>
                 <th scope="col">队伍</th>
@@ -98,6 +88,10 @@ export function Analytics({
                   <th
                     key={key}
                     scope="col"
+                    data-metric={key}
+                    data-compact={
+                      key === 'opr' || key === 'dpr' || key === 'ccwm' || key === sort || undefined
+                    }
                     aria-sort={key === sort ? (key === 'dpr' ? 'ascending' : 'descending') : undefined}
                   >
                     {label}
@@ -107,18 +101,41 @@ export function Analytics({
             </thead>
             <tbody>
               {rows.map((row) => (
-                <tr key={row.id} data-followed={followed.has(row.id) || undefined}>
-                  <th scope="row">
-                    <button className="race-table-team" onClick={() => pick(row.id)}>
-                      <b>#{row.id}</b> {teams.get(row.id)?.name}
-                    </button>
-                  </th>
-                  {active.map(([key]) => (
-                    <td key={key} data-active={key === sort || undefined}>
-                      {number(row[key])}
-                    </td>
-                  ))}
-                </tr>
+                <Fragment key={row.id}>
+                  <tr data-followed={followed.has(row.id) || undefined}>
+                    <th scope="row">
+                      <StandingsTeam
+                        id={row.id}
+                        name={teams.get(row.id)?.name}
+                        expanded={expanded === row.id}
+                        controls={'opr-team-' + row.id}
+                        toggle={() => expand(expanded === row.id ? undefined : row.id)}
+                      />
+                    </th>
+                    {active.map(([key]) => (
+                      <td
+                        key={key}
+                        data-metric={key}
+                        data-compact={
+                          key === 'opr' || key === 'dpr' || key === 'ccwm' || key === sort || undefined
+                        }
+                        data-active={key === sort || undefined}
+                      >
+                        {number(row[key])}
+                      </td>
+                    ))}
+                  </tr>
+                  {expanded === row.id && (
+                    <tr className="standings-detail">
+                      <td colSpan={active.length + 1} id={'opr-team-' + row.id}>
+                        <AllianceMetrics metric={row} />
+                        <button type="button" onClick={() => pick(row.id)}>
+                          队伍档案 <ArrowUpRight size={16} aria-hidden />
+                        </button>
+                      </td>
+                    </tr>
+                  )}
+                </Fragment>
               ))}
             </tbody>
           </table>
@@ -128,14 +145,6 @@ export function Analytics({
           {query ? '没有匹配的队伍。' : 'FIRST 公布本场有效资格赛比分后，将自动计算 OPR。'}
         </p>
       )}
-      <details className="race-model">
-        <summary>这些指标怎么计算</summary>
-        <p>
-          OPR 用本站有效资格赛的联盟最终比分估算每支队伍的得分贡献。DPR
-          用对手得分估算，数值低代表该队所在联盟通常让对手得分较少。CCWM 等于 OPR 减 DPR。分阶段 OPR 使用
-          FIRST 公布的各阶段得分。搭档较固定或样本少时，单队估计会更不稳定。
-        </p>
-      </details>
     </section>
   );
 }
@@ -382,14 +391,18 @@ export function AdvancementPointsBoard({
   teams,
   pick,
   followed,
+  query,
+  filter,
 }: {
   feed: Feed;
   teams: Map<number, Team>;
   pick: Pick;
   followed: ReadonlySet<number>;
+  query: string;
+  filter: (value: string) => void;
 }) {
-  const [query, search] = useState('');
   const [sort, order] = useState('total');
+  const [expanded, expand] = useState<number>();
   const forecast = feed.advancementForecast;
   const published =
     feed.eventExtras?.advancementPoints.filter(
@@ -438,97 +451,126 @@ export function AdvancementPointsBoard({
   if (sort === 'direct') visible.sort((a, b) => (a.model?.rank ?? Infinity) - (b.model?.rank ?? Infinity));
   const source = `https://ftc-events.firstinspires.org/${feed.season}/${feed.event?.code}/advancementpoints`;
   return (
-    <section
-      className="race-view race-analytics race-advancement-board"
-      aria-labelledby="race-advancement-board"
-    >
-      <div className="race-section-title">
-        <h2 id="race-advancement-board">晋级积分榜</h2>
-        {Boolean(slots) && <span>本站 {slots} 个直通名额</span>}
-      </div>
-      <p>总分由资格赛名次、联盟选择、淘汰赛和评审奖项组成。Inspire Award（启发奖）第 1 名计 60 分。</p>
-      {showPrediction && (
-        <p>已计入分显示当前可确定的分项。预计完赛分模拟剩余淘汰赛，评审分采用已公布奖项。</p>
+    <section className="race-view standings-panel standings-points" aria-label="晋级积分榜">
+      <StandingsControls
+        query={query}
+        filter={filter}
+        sort={sort === 'forecast' && !showPrediction ? 'total' : sort}
+        order={order}
+        options={
+          rows.length
+            ? [
+                ['total', '当前总分'],
+                ...(showPrediction ? [['forecast', '预计总分'] as const] : []),
+                ['judging', '评审分'],
+                ...(forecast ? [['direct', '直通顺位'] as const] : []),
+              ]
+            : []
+        }
+      >
+        <StandingsHelp>
+          <p>晋级总分来自资格赛名次、选盟、淘汰赛和评审。启发奖第 1 名计 60 分。</p>
+          {showPrediction && <p>预计总分模拟剩余淘汰赛，采用已公布的奖项。</p>}
+          <a className="standings-link" href={source} target="_blank" rel="noreferrer">
+            FIRST 积分表 <ArrowUpRight size={16} aria-hidden />
+          </a>
+        </StandingsHelp>
+      </StandingsControls>
+      {(Boolean(slots) || forecast?.eligibilityPending) && (
+        <p className="standings-status">
+          {Boolean(slots) && (
+            <span>
+              <strong>{slots}</strong> 个直通名额
+            </span>
+          )}
+          {forecast?.eligibilityPending && <span>部分晋级资格待确认</span>}
+        </p>
       )}
-      {forecast?.eligibilityPending && <p>部分队伍的往站晋级资格仍待确认。</p>}
       {rows.length > 0 ? (
         <>
-          <div className="race-controls">
-            <input
-              type="search"
-              aria-label="筛选晋级积分队伍"
-              placeholder="筛选队号或队名"
-              value={query}
-              onChange={(event) => search(event.target.value)}
-            />
-            <select
-              aria-label="晋级积分排序"
-              value={sort === 'forecast' && !showPrediction ? 'total' : sort}
-              onChange={(event) => order(event.target.value)}
-            >
-              <option value="total">当前晋级总分</option>
-              {showPrediction && <option value="forecast">预计完赛总分</option>}
-              <option value="judging">评审奖项积分</option>
-              {forecast && <option value="direct">直通顺位</option>}
-            </select>
-            <a href={source} target="_blank" rel="noreferrer">
-              FIRST 官方晋级积分 ↗
-            </a>
-          </div>
           <div className="race-data-scroll" role="region" aria-label="按队查看晋级积分" tabIndex={0}>
             <table className="race-data-table race-national-table" aria-label="晋级积分榜">
               <thead>
                 <tr>
-                  <th scope="col">积分排名</th>
+                  <th scope="col">名次</th>
                   <th scope="col">队伍</th>
-                  <th scope="col">{showPrediction ? '已计入分' : '官方总分'}</th>
-                  {showPrediction && <th scope="col">预计完赛</th>}
-                  <th scope="col">评审奖项</th>
-                  <th scope="col">淘汰赛</th>
-                  <th scope="col">联盟选择</th>
-                  <th scope="col">资格赛名次分</th>
-                  <th scope="col">直通顺位 / 状态</th>
+                  <th
+                    scope="col"
+                    aria-sort={sort === 'total' || sort === 'forecast' ? 'descending' : undefined}
+                  >
+                    总分
+                  </th>
+                  <th scope="col" aria-sort={sort === 'judging' ? 'descending' : undefined}>
+                    评审
+                  </th>
+                  <th scope="col" aria-sort={sort === 'direct' ? 'ascending' : undefined}>
+                    直通
+                  </th>
                 </tr>
               </thead>
               <tbody>
                 {visible.map((row) => (
-                  <tr key={row.id} data-followed={followed.has(row.id) || undefined}>
-                    <td>{number(rank.get(row.id))}</td>
-                    <th scope="row">
-                      <button onClick={() => pick(row.id)}>
-                        #{row.id} {teams.get(row.id)?.name}
-                      </button>
-                    </th>
-                    <td>
-                      <strong>{number(row.total)}</strong>
-                    </td>
-                    {showPrediction && (
-                      <td>
-                        {row.model ? (
-                          <>
-                            <strong>{row.model.points.toFixed(1)} 分</strong>
-                            <small>预计第 {number(row.model.scoreRank)} 名</small>
-                          </>
-                        ) : (
-                          '—'
+                  <Fragment key={row.id}>
+                    <tr data-followed={followed.has(row.id) || undefined}>
+                      <td className="standings-position">
+                        {number(rank.get(row.id))}
+                        {showPrediction && row.model?.scoreRank != null && (
+                          <small>预计 {number(row.model.scoreRank)}</small>
                         )}
                       </td>
+                      <th scope="row">
+                        <StandingsTeam
+                          id={row.id}
+                          name={teams.get(row.id)?.name}
+                          expanded={expanded === row.id}
+                          controls={'points-team-' + row.id}
+                          toggle={() => expand(expanded === row.id ? undefined : row.id)}
+                        />
+                      </th>
+                      <td className="standings-total">
+                        <strong>{number(row.total)}</strong>
+                        {showPrediction && row.model && <small>预计 {row.model.points.toFixed(1)}</small>}
+                      </td>
+                      <td>{number(row.judging)}</td>
+                      <td data-active={row.status === 'qualified' || undefined}>
+                        {row.model?.rank != null && <strong>第 {row.model.rank} 名</strong>}
+                        {row.status && advancementStatuses[row.status] && (
+                          <small>{advancementStatuses[row.status]}</small>
+                        )}
+                        {showPrediction && row.model?.directChance && (
+                          <small>直通 {directChanceLabel(row.model.directChance)}</small>
+                        )}
+                        {row.model?.rank == null && (!row.status || !advancementStatuses[row.status]) && '—'}
+                      </td>
+                    </tr>
+                    {expanded === row.id && (
+                      <tr className="standings-detail">
+                        <td colSpan={5} id={'points-team-' + row.id}>
+                          <dl className="standings-breakdown">
+                            <div>
+                              <dt>资格赛</dt>
+                              <dd>{number(row.qualification)}</dd>
+                            </div>
+                            <div>
+                              <dt>选盟</dt>
+                              <dd>{number(row.selection)}</dd>
+                            </div>
+                            <div>
+                              <dt>淘汰赛</dt>
+                              <dd>{number(row.playoff)}</dd>
+                            </div>
+                            <div>
+                              <dt>评审</dt>
+                              <dd>{number(row.judging)}</dd>
+                            </div>
+                          </dl>
+                          <button type="button" onClick={() => pick(row.id)}>
+                            队伍档案 <ArrowUpRight size={16} aria-hidden />
+                          </button>
+                        </td>
+                      </tr>
                     )}
-                    <td>{number(row.judging)}</td>
-                    <td>{number(row.playoff)}</td>
-                    <td>{number(row.selection)}</td>
-                    <td>{number(row.qualification)}</td>
-                    <td data-active={row.status === 'qualified' || undefined}>
-                      {row.model?.rank != null && <strong>第 {row.model.rank} 名</strong>}
-                      {row.status && advancementStatuses[row.status] && (
-                        <small>{advancementStatuses[row.status]}</small>
-                      )}
-                      {showPrediction && row.model?.directChance && (
-                        <small>直通 {directChanceLabel(row.model.directChance)}</small>
-                      )}
-                      {row.model?.rank == null && (!row.status || !advancementStatuses[row.status]) && '—'}
-                    </td>
-                  </tr>
+                  </Fragment>
                 ))}
               </tbody>
             </table>
@@ -536,7 +578,7 @@ export function AdvancementPointsBoard({
           {!visible.length && <p>没有匹配的队伍。</p>}
         </>
       ) : (
-        <p>FIRST 尚未发布本站晋级积分。联盟名单公布后，可按剩余淘汰赛预测总分和直通顺位。</p>
+        <p className="race-empty">积分待公布。联盟名单发布后开始预测。</p>
       )}
     </section>
   );

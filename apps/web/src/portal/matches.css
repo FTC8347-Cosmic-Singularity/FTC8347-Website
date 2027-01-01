@@ -903,13 +903,6 @@
   display: block;
   color: #a4cbff;
 }
-.race-standings-links {
-  margin: 12px 0;
-}
-#race-qualification-standings,
-#race-advancement-board {
-  scroll-margin-top: 80px;
-}
 .race-ranking :is(.race-rp-cell, .race-wlt-cell) small,
 .race-qualification-detail table small {
   display: block;

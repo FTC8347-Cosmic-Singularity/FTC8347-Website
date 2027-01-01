@@ -9,12 +9,16 @@ import {
   ChevronLeft,
   ChevronRight,
   ChevronDown,
+  Check,
   ClipboardList,
   Clock,
   FlaskConical,
   Flag,
   Maximize,
+  Plus,
   Search,
+  Star,
+  Trophy,
   Swords,
   Users,
   X,
@@ -40,8 +44,10 @@ import { MatchSimulation } from './raceSimulation';
 import { Practice } from './racePractice';
 import { RankPoints } from './raceQualification';
 import { AdvancementPointsBoard, Analytics, EventResults } from './raceAnalytics';
+import { StandingsControls, StandingsHelp, StandingsTeam } from './raceStandingsUi';
 import './matches.css';
 import './raceMaterial.css';
+import './raceStandings.css';
 
 const racePages = [
   ['schedule', '赛程与赛果', CalendarDays],
@@ -134,10 +140,12 @@ function FollowTeams({
   teams,
   selected,
   change,
+  compact = false,
 }: {
   teams: Map<number, Team>;
   selected: readonly number[];
   change: (ids: number[]) => void;
+  compact?: boolean;
 }) {
   const [filter, setFilter] = useState('');
   const input = useRef<HTMLInputElement>(null);
@@ -148,6 +156,55 @@ function FollowTeams({
   function toggle(id: number) {
     change(selected.includes(id) ? selected.filter((value) => value !== id) : [...selected, id]);
   }
+  if (compact)
+    return (
+      <details
+        className="standings-follow"
+        onToggle={(event) => {
+          if (event.currentTarget.open) input.current?.focus();
+        }}
+        onBlur={(event) => {
+          if (event.relatedTarget && !event.currentTarget.contains(event.relatedTarget))
+            event.currentTarget.open = false;
+        }}
+        onKeyDown={(event) => {
+          if (event.key !== 'Escape' || event.nativeEvent.isComposing || !event.currentTarget.open) return;
+          event.preventDefault();
+          event.currentTarget.open = false;
+          summary.current?.focus();
+        }}
+      >
+        <summary ref={summary}>
+          <Star size={17} aria-hidden />
+          <span className={selected.length ? 'standings-follow-label' : undefined}>关注</span>
+          {selected.length > 0 && <b>{selected.length === 1 ? `#${selected[0]}` : selected.length}</b>}
+          <ChevronDown size={15} aria-hidden />
+        </summary>
+        <div className="standings-follow-panel">
+          <input
+            ref={input}
+            type="search"
+            aria-label="查找关注队伍"
+            placeholder="队号或队名"
+            value={filter}
+            onChange={(event) => setFilter(event.target.value)}
+          />
+          <div className="standings-follow-options" role="group" aria-label="本站参赛队">
+            {choices.map(({ id, name }) => (
+              <button key={id} type="button" aria-pressed={selected.includes(id)} onClick={() => toggle(id)}>
+                <b>#{id}</b>
+                <span>{name}</span>
+                {selected.includes(id) && <Check size={17} aria-hidden />}
+              </button>
+            ))}
+            {!choices.length && <p>没有匹配的队伍。</p>}
+          </div>
+          <button type="button" onClick={() => change(defaultHighlights)}>
+            恢复默认 #8347
+          </button>
+        </div>
+      </details>
+    );
   return (
     <section className="race-follow" aria-label="高亮关注队伍">
       <div className="race-follow-current">
@@ -471,63 +528,63 @@ function Ratings({
     return order || a.id - b.id;
   });
   return (
-    <section className="race-view" aria-labelledby="race-qualification-standings">
-      <div className="race-section-title">
-        <h2 id="race-qualification-standings">资格赛排名与 RP</h2>
-        {showPrediction && teams.size > 0 && (
-          <span>
-            {teams.size} 支参赛队中，{[...ratings.values()].filter((r) => r.index != null).length}{' '}
-            支有模型预测
-          </span>
-        )}
-      </div>
-      <Compare
-        ids={pinned}
-        teams={teams}
-        feed={feed}
-        ranks={ranks}
-        ratings={ratings}
-        toggle={toggle}
-        pick={pick}
-      />
-      <div className="race-controls">
-        <input
-          type="search"
-          aria-label="筛选队伍排名"
-          placeholder="筛选队号或队名"
-          value={filter}
-          onChange={(e) => setFilter(e.target.value)}
-        />
-        <select aria-label="排名排序" value={sort} onChange={(e) => order(e.target.value)}>
-          <option value="official">官方资格赛名次</option>
-          <option value="rp">场均 RP</option>
-          <option value="total-rp">累计 RP</option>
-          <option value="opr">OPR</option>
-          <option value="world">赛季世界排名</option>
-          {showPrediction && <option value="model">{predictionLabel}</option>}
-        </select>
-      </div>
-      <div className="race-ranking" role="table" aria-label="资格赛名次与 RP">
+    <section className="race-view standings-panel" aria-label="资格赛排名与 RP">
+      <StandingsControls
+        query={filter}
+        filter={setFilter}
+        sort={sort}
+        order={order}
+        options={[
+          ['official', '官方名次'],
+          ...(showPrediction ? [['model', predictionLabel] as const] : []),
+          ['rp', '场均 RP'],
+          ['total-rp', '累计 RP'],
+          ['opr', 'OPR'],
+          ['world', '世界排名'],
+        ]}
+      >
+        <StandingsHelp>
+          <p>预计名次按完赛场均 RP 排列。预估结合已取得的 RP、剩余对阵的胜平负概率和奖励 RP。</p>
+          <p>奖励样本不足时，按赛程和实力估计名次。</p>
+        </StandingsHelp>
+      </StandingsControls>
+      {pinned.length > 0 && (
+        <details className="standings-compare">
+          <summary>
+            队伍对比 <b>{pinned.length}</b>
+            <ChevronDown size={16} aria-hidden />
+          </summary>
+          <Compare
+            ids={pinned}
+            teams={teams}
+            feed={feed}
+            ranks={ranks}
+            ratings={ratings}
+            toggle={toggle}
+            pick={pick}
+          />
+        </details>
+      )}
+      <div className="race-ranking" role="table" aria-label="资格赛名次与 RP" data-sort={sort}>
         <div role="row" className="race-ranking-head">
           <span role="columnheader">队伍</span>
           <span
             role="columnheader"
             aria-sort={['official', 'model'].includes(sort) ? 'ascending' : undefined}
           >
-            资格赛名次 {showPrediction && <small>当前 / 预计完赛</small>}
+            名次
           </span>
           <span role="columnheader" aria-sort={sort === 'world' ? 'ascending' : undefined}>
-            世界排名 <small>FTCScout</small>
+            世界排名
           </span>
           <span role="columnheader" aria-sort={['rp', 'total-rp'].includes(sort) ? 'descending' : undefined}>
-            RP <small>{showPrediction ? '当前 / 预计完赛' : '场均 / 累计'}</small>
+            场均 RP
           </span>
           <span role="columnheader">胜–负–平</span>
           <span role="columnheader" aria-sort={sort === 'opr' ? 'descending' : undefined}>
-            OPR · 实力指数
+            OPR
           </span>
-          <span role="columnheader">样本（场）</span>
-          <span role="columnheader">队伍统计</span>
+          <span role="columnheader">对比</span>
         </div>
         {rows.map((t) => {
           const r = ratings.get(t.id);
@@ -544,22 +601,20 @@ function Ratings({
                 data-current-team={t.id === selected || undefined}
               >
                 <span role="cell">
-                  <button
-                    className="race-name-button"
-                    aria-expanded={expanded === t.id}
-                    aria-controls={expanded === t.id ? 'rank-team-' + t.id : undefined}
-                    onClick={() => expand(expanded === t.id ? undefined : t.id)}
-                  >
-                    <b>#{t.id}</b>
-                    <span>{t.name}</span>
-                  </button>
+                  <StandingsTeam
+                    id={t.id}
+                    name={t.name}
+                    expanded={expanded === t.id}
+                    controls={'rank-team-' + t.id}
+                    toggle={() => expand(expanded === t.id ? undefined : t.id)}
+                  />
                 </span>
                 <span
                   role="cell"
                   className="race-rank-cell race-rank-official"
                   data-leading={official === 1 || undefined}
                 >
-                  <span className="race-mobile-label">资格赛名次</span>
+                  <span className="race-mobile-label">名次</span>
                   {official == null ? (
                     <span>待公布</span>
                   ) : (
@@ -568,7 +623,7 @@ function Ratings({
                       <span className="race-rank-unit"> 名</span>
                     </b>
                   )}
-                  {predicted != null && <small className="race-rank-estimate">预计第 {predicted} 名</small>}
+                  {predicted != null && <small className="race-rank-estimate">预计 {predicted}</small>}
                 </span>
                 <span role="cell" className="race-rank-world">
                   <span className="race-mobile-label">世界排名</span>
@@ -578,10 +633,12 @@ function Ratings({
                   <span className="race-mobile-label">场均 RP</span>
                   <RankPoints rank={rank} />
                   {showPrediction && r?.rankingPoints?.estimated && (
-                    <small>
-                      预计 <strong>{r.rankingPoints.average.toFixed(2)}</strong> · 累计{' '}
-                      {r.rankingPoints.total.toFixed(1)}
-                    </small>
+                    <div className="standings-rp-forecast">
+                      <small>
+                        预计 <strong>{r.rankingPoints.average.toFixed(2)}</strong>
+                      </small>
+                      <small>累计 {r.rankingPoints.total.toFixed(1)}</small>
+                    </div>
                   )}
                 </span>
                 <span role="cell" className="race-wlt-cell">
@@ -596,38 +653,24 @@ function Ratings({
                   {rank?.played != null && <small>{rank.played} 场已打</small>}
                 </span>
                 <span role="cell" className="race-index-cell">
-                  <span className="race-mobile-label">指数</span>
-                  <b>{number(r?.index)}</b>
-                  {metrics.get(t.id)?.opr != null && (
-                    <small className="race-row-opr">OPR {number(metrics.get(t.id)?.opr)}</small>
-                  )}
-                  {r?.index != null && <meter min={0} max={100} value={r.index} aria-label="实力指数" />}
-                  {!!r?.games && <span className="race-mobile-label">{r.games} 场</span>}
-                </span>
-                <span role="cell" className="race-ranking-samples">
-                  {r?.games ? r.games + ' 场' : '—'}
+                  <span className="race-mobile-label">OPR</span>
+                  <b>{number(metrics.get(t.id)?.opr)}</b>
+                  {r?.index != null && <small>指数 {number(r.index)}</small>}
                 </span>
                 <span role="cell" className="race-ranking-actions">
-                  <button
-                    aria-expanded={expanded === t.id}
-                    aria-label={'队伍详情 ' + t.id}
-                    onClick={() => expand(expanded === t.id ? undefined : t.id)}
-                  >
-                    {expanded === t.id ? '收起' : '详情'}
-                  </button>
                   <button
                     aria-pressed={pinned.includes(t.id)}
                     disabled={pinned.length >= 3 && !pinned.includes(t.id)}
                     aria-label={pinned.includes(t.id) ? '移出对比 ' + t.id : '加入对比 ' + t.id}
                     onClick={() => toggle(t.id)}
                   >
-                    {pinned.includes(t.id) ? '已选' : '比较'}
+                    {pinned.includes(t.id) ? <Check size={18} aria-hidden /> : <Plus size={18} aria-hidden />}
                   </button>
                 </span>
               </div>
               {expanded === t.id && (
                 <div role="row" className="race-qualification-row">
-                  <div role="cell" aria-colspan={8} id={'rank-team-' + t.id}>
+                  <div role="cell" aria-colspan={7} id={'rank-team-' + t.id}>
                     <Dossier
                       team={t}
                       feed={feed}
@@ -648,13 +691,6 @@ function Ratings({
         })}
       </div>
       {rows.length === 0 && <p>没有匹配的队伍。</p>}
-      <details className="race-model">
-        <summary>怎样预估资格赛排名</summary>
-        <p>
-          预计积分结合已取得的 RP、剩余场次的胜平负概率与本赛季各项奖励 RP。预计名次优先按完赛场均 RP 排列。
-          奖励样本不足时显示赛程与实力估计；同分时的赛中顺序仍可能随官方同分项改变。
-        </p>
-      </details>
     </section>
   );
 }
@@ -1033,20 +1069,17 @@ function Race({
     if (view === mode && query.get('view') === mode) return;
     update({ view, practiceDraft: null });
   }
+  const standings = mode === 'ratings' || mode === 'analytics';
+  const standingsView =
+    mode === 'analytics' ? 'opr' : query.get('board') === 'advancement' ? 'advancement' : 'qualification';
   const followControl =
-    big || ['schedule', 'practice', 'ratings', 'alliances', 'analytics'].includes(mode) ? (
+    big || ['schedule', 'practice', 'alliances'].includes(mode) ? (
       <FollowTeams teams={teamMap} selected={followed} change={saveHighlights} />
     ) : null;
-  const pointsFirst = mode === 'ratings' && query.get('board') === 'advancement';
-  const pointsBoard = mode === 'ratings' && (
-    <AdvancementPointsBoard feed={feed} teams={teamMap} pick={choose} followed={highlights} />
-  );
-  useEffect(() => {
-    if (pointsFirst) document.getElementById('race-advancement-board')?.scrollIntoView({ block: 'start' });
-  }, [pointsFirst]);
   return (
     <div
       data-race-page={mode}
+      data-standings={standings || undefined}
       className={
         'race-system' +
         (big ? ' race-display' : '') +
@@ -1069,16 +1102,18 @@ function Race({
               </span>
             </div>
             <h1>{event.name}</h1>
-            <div className="race-event-venue">
-              {(event.venue || event.city) && <span>{event.venue ?? event.city}</span>}
-              {event.fields && <span>{event.fields} 个场地</span>}
-              {event.address && <span>{event.address}</span>}
-              {event.website && (
-                <a href={event.website} target="_blank" rel="noreferrer">
-                  赛事网站 ↗
-                </a>
-              )}
-            </div>
+            {!standings && (
+              <div className="race-event-venue">
+                {(event.venue || event.city) && <span>{event.venue ?? event.city}</span>}
+                {event.fields && <span>{event.fields} 个场地</span>}
+                {event.address && <span>{event.address}</span>}
+                {event.website && (
+                  <a href={event.website} target="_blank" rel="noreferrer">
+                    赛事网站 ↗
+                  </a>
+                )}
+              </div>
+            )}
             <div className="race-mast-actions">
               {(big || mode === 'schedule') && event.stream && (
                 <a href={event.stream} target="_blank" rel="noreferrer">
@@ -1197,19 +1232,38 @@ function Race({
           <div className="race-work" id="race-work">
             <RaceNavigation mode={mode} open={openView} />
             <div className="race-workspace" data-view={mode}>
-              <div className="race-workbar">
-                {(mode === 'ratings' || mode === 'analytics') && (
-                  <div className="race-scope race-rating-views" aria-label="排名统计视图">
-                    <button aria-pressed={mode === 'ratings'} onClick={() => openView('ratings')}>
-                      综合排名
+              {followControl && <div className="race-workbar">{followControl}</div>}
+              {standings && (
+                <div className="standings-bar">
+                  <nav className="standings-views" aria-label="排名视图">
+                    <button
+                      type="button"
+                      aria-current={standingsView === 'qualification' ? 'page' : undefined}
+                      onClick={() => update({ view: 'ratings', board: null })}
+                    >
+                      <Flag size={17} aria-hidden />
+                      资格赛
                     </button>
-                    <button aria-pressed={mode === 'analytics'} onClick={() => openView('analytics')}>
-                      OPR 明细
+                    <button
+                      type="button"
+                      aria-current={standingsView === 'advancement' ? 'page' : undefined}
+                      onClick={() => update({ view: 'ratings', board: 'advancement' })}
+                    >
+                      <Trophy size={17} aria-hidden />
+                      晋级积分
                     </button>
-                  </div>
-                )}
-                {followControl}
-              </div>
+                    <button
+                      type="button"
+                      aria-current={standingsView === 'opr' ? 'page' : undefined}
+                      onClick={() => update({ view: 'analytics', board: null })}
+                    >
+                      <BarChart3 size={17} aria-hidden />
+                      OPR
+                    </button>
+                  </nav>
+                  <FollowTeams compact teams={teamMap} selected={followed} change={saveHighlights} />
+                </div>
+              )}
               {mode === 'analytics' && (
                 <Analytics
                   feed={feed}
@@ -1422,7 +1476,10 @@ function Race({
                       feed={feed}
                       teams={teamMap}
                       pick={choose}
-                      openPoints={() => update({ view: 'ratings', board: 'advancement' })}
+                      openPoints={() => {
+                        update({ view: 'ratings', board: 'advancement' });
+                        document.getElementById('race-work')?.scrollIntoView({ block: 'start' });
+                      }}
                     />
                   </div>
                 </>
@@ -1453,31 +1510,33 @@ function Race({
                   refresh={retry}
                 />
               )}
-              {mode === 'ratings' && (
-                <>
-                  <nav className="race-controls race-standings-links" aria-label="排名页面内导航">
-                    <a href="#race-qualification-standings">资格赛排名与 RP</a>
-                    <a href="#race-advancement-board">晋级积分榜与预测</a>
-                  </nav>
-                  {pointsFirst && pointsBoard}
-                  <Ratings
-                    feed={feed}
-                    teams={teamMap}
-                    ranks={ranks}
-                    ratings={ratings}
-                    pick={choose}
-                    pinned={pinned}
-                    toggle={compare}
-                    selected={id}
-                    highlights={highlights}
-                    scout={scoutMatch}
-                    simulate={simulateMatch}
-                    scoutRows={scout.rows}
-                    filter={rankFilter}
-                    setFilter={filterRanks}
-                  />
-                  {!pointsFirst && pointsBoard}
-                </>
+              {mode === 'ratings' && standingsView === 'advancement' && (
+                <AdvancementPointsBoard
+                  feed={feed}
+                  teams={teamMap}
+                  pick={choose}
+                  followed={highlights}
+                  query={rankFilter}
+                  filter={filterRanks}
+                />
+              )}
+              {mode === 'ratings' && standingsView === 'qualification' && (
+                <Ratings
+                  feed={feed}
+                  teams={teamMap}
+                  ranks={ranks}
+                  ratings={ratings}
+                  pick={choose}
+                  pinned={pinned}
+                  toggle={compare}
+                  selected={id}
+                  highlights={highlights}
+                  scout={scoutMatch}
+                  simulate={simulateMatch}
+                  scoutRows={scout.rows}
+                  filter={rankFilter}
+                  setFilter={filterRanks}
+                />
               )}
               {mode === 'alliances' && (
                 <PlayoffAlliances
